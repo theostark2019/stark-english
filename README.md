@@ -9,7 +9,7 @@ A modular learning management system for **AgroEnglish**, **Med-English**, and f
 
 The `feature/gestao-navegavel` branch opens at `/gestao`: a Portuguese management demonstration with fictional students and CRM records, a verified snapshot of 236 existing learning units across 33 collections/series, course authoring, offers, enrollment, manual payment confirmation and an example student portal. Demo edits stay in the browser and do not write to the operational database. The workspace shares the existing streaming theme and artwork, with horizontal catalog shelves. Existing units link directly to their original lesson players; no lesson bodies are copied into management. Local drafts open only the authoring form. Existing learning routes remain available at `/courses`. See [the management preview guide](docs/MANAGEMENT_PREVIEW.md) for acceptance steps and security limits.
 
-The post-login `/dashboard` aggregates every enrolled course, upcoming work, teacher-review status and current learning KPIs. The management student preview uses the same full-screen dashboard component with explicitly fictional data. See [the student dashboard guide](docs/STUDENT_DASHBOARD.md).
+The post-login `/dashboard` aggregates every enrolled course, upcoming work, teacher-review status and current learning KPIs. The management student preview uses the same full-screen dashboard component with explicitly fictional data. Dashboard shortcuts open a streaming library for enrolled courses and a discovery catalog for other courses; preview links keep the selected fictional student and their local access state. See [the student dashboard guide](docs/STUDENT_DASHBOARD.md).
 
 ## Development
 

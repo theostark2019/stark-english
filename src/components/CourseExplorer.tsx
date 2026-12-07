@@ -3,13 +3,11 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useState} from 'react';
 import {browserClient} from '@/lib/supabase/browser';
-import {PORTALS,PORTAL_ORDER,type PortalSlug,type CoursePreview,type CourseStatus} from '@/lib/course-portals';
+import {StreamingLibrary} from '@/components/StreamingLibrary';
+import {publicLibraryItems, type LibraryView} from '@/lib/course-library';
+import {PORTALS,type PortalSlug,type CoursePreview,type CourseStatus} from '@/lib/course-portals';
 
 type CatalogProps={catalog:CoursePreview[];status:CourseStatus};
-const fmt=(n:number)=>new Intl.NumberFormat('en-US').format(n);
-function courseData(catalog:CoursePreview[],slug:PortalSlug){
- return catalog.find(c=>c.slug===slug);
-}
 function PortalChip({course,slug}:{course?:CoursePreview;slug:PortalSlug}){
  if(!course)return <span className="portal-chip">In preparation</span>;
  return <span className={'portal-chip '+(course.publishedCount?'live':'concept')}>
@@ -28,62 +26,38 @@ export function CourseChooseButton({course,status}:{course:CoursePreview;status:
   setBusy(true);setMessage('');
   const {data,error}=await browserClient().rpc('student_choose_course',{p_course:course.id});
   setBusy(false);
-  if(error){setError(true);setMessage('Unable to save your choice: '+error.message);return;}
+  if(error){setError(true);setMessage('Não foi possível enviar sua solicitação. Tente novamente.');return;}
   setError(false);
   if(data?.status==='enrolled'){
-   setMessage('You already have access to this course.');
+   setMessage('Você já possui acesso a este curso.');
   }else{
-   setMessage('Course selected. Your teacher can approve access in the supervision workspace.');
+   setMessage('Solicitação enviada. A equipe orientará os próximos passos da matrícula.');
    setChosen(true);
   }
   router.refresh();
  }
  return <div className="portal-choice-panel">
-  {enrolled?<><p className="portal-choice-overline">YOUR ENROLLMENT</p>
-   <h3>You're enrolled in this course.</h3>
-   <p>Keep studying and submit the lessons assigned by your teacher.</p>
-   <Link className="portal-choice-primary" href={course.slug==='agroenglish'?'/agroenglish':'/dashboard'}>Open my learning <span>↗</span></Link>
-  </>:requested?<><p className="portal-choice-overline">CHOICE SAVED</p>
-   <h3>You've selected {course.title}.</h3>
-   <p>Your request is pending a teacher's approval. You can still preview other portals.</p>
-   <span className="portal-choice-pending">Awaiting approval</span>
-  </>:status.signedIn?<><p className="portal-choice-overline">CHOOSE YOUR PATH</p>
-   <h3>Interested in {course.title}?</h3>
-   <p>Save your choice. A teacher will confirm your enrollment; your current course remains unchanged.</p>
-   <button className="portal-choice-primary" onClick={()=>void choose()} disabled={busy}>{busy?'Saving…':'Choose this course'} <span>↗</span></button>
-  </>:<><p className="portal-choice-overline">YOUR LEARNING PATH</p>
-   <h3>Want to study {course.title}?</h3><p>Sign in to select it and request access.</p>
-   <Link className="portal-choice-primary" href={'/login?next='+encodeURIComponent('/courses/'+course.slug)}>Sign in to choose <span>↗</span></Link>
+  {enrolled?<><p className="portal-choice-overline">SEU CURSO</p>
+   <h3>Seu acesso está liberado.</h3>
+   <p>Explore as séries e continue as atividades atribuídas pelo seu professor.</p>
+   <Link className="portal-choice-primary" href={'/courses/'+course.slug+'#series'}>Abrir aulas e séries <span>↗</span></Link>
+  </>:requested?<><p className="portal-choice-overline">SOLICITAÇÃO ENVIADA</p>
+   <h3>Você escolheu {course.title}.</h3>
+   <p>Sua solicitação está com a equipe. Enquanto isso, você pode conhecer os outros cursos.</p>
+   <span className="portal-choice-pending">Aguardando a equipe</span>
+  </>:status.signedIn?<><p className="portal-choice-overline">SEU PRÓXIMO CURSO</p>
+   <h3>Quer estudar {course.title}?</h3>
+   <p>Solicite sua matrícula para combinar as condições com a equipe. Enviar a solicitação não confirma pagamento nem libera acesso.</p>
+   <button className="portal-choice-primary" onClick={()=>void choose()} disabled={busy}>{busy?'Enviando…':'Solicitar matrícula'} <span>↗</span></button>
+  </>:<><p className="portal-choice-overline">CONHEÇA SEU PRÓXIMO PERCURSO</p>
+   <h3>Quer estudar {course.title}?</h3><p>Entre na sua conta para solicitar a matrícula e receber orientação da equipe.</p>
+   <Link className="portal-choice-primary" href={'/login?next='+encodeURIComponent('/courses/'+course.slug)}>Entrar para solicitar matrícula <span>↗</span></Link>
   </>}
   {message&&<p role="status" className={'portal-choice-message'+(isError?' error':'')}>{message}</p>}
  </div>;
 }
-export function CourseExplorer({catalog,status}:{catalog:CoursePreview[];status:CourseStatus}){
- const totalPublished=catalog.reduce((n,c)=>n+c.publishedCount,0);
- return <div className="course-explorer">
-   <div className="course-explorer-hero"><p className="course-eyebrow">STARK LEARNING <span>/ THE COURSE LIBRARY</span></p>
-    <h1>Where will English <em>take you?</em></h1>
-    <p>One learning platform. Four ways to make English matter. Explore every portal before choosing the course that's right for you.</p>
-    <div className="course-explorer-hero-stat"><span><strong>04</strong> pathways</span><span><strong>{fmt(totalPublished)}</strong> lessons currently published</span><span><strong>01</strong> learning journey, built around you</span></div>
-   </div>
-   <section className="course-explorer-heading">
-    <div><p className="course-eyebrow">FIND YOUR EXPERIENCE</p><h2>Choose the English you want to use.</h2></div>
-    <Link href="/dashboard" className="course-return-link">My learning ↗</Link>
-   </section>
-   {status.pending&&<div className="course-selection-note" role="status">Your current choice: <strong>{status.pending.title}</strong> — awaiting teacher approval. You can choose another course if your plans change.</div>}
-   <div className="course-explorer-grid">{PORTAL_ORDER.map((slug,index)=>{
-    const d=PORTALS[slug],c=courseData(catalog,slug);
-    const enrolled=status.enrolled?.includes(slug);
-    return <Link key={slug} className={'course-explorer-card portal-theme-'+slug} href={'/courses/'+slug}>
-      <span className="course-card-top"><span className="course-card-number">0{index+1} / 04</span><span className="course-card-icon">{d.icon}</span></span>
-      <span className="course-card-body"><span className="course-card-eyebrow">{d.subtitle}</span><strong>{d.label}</strong><span className="course-card-copy">{d.description}</span></span>
-      <span className="course-card-foot"><span>{enrolled?'✓ Enrolled':status.pending?.slug===slug?'◷ Selected':d.audience}</span><span className="course-card-arrow">↗</span></span>
-      <span className="course-card-published"><PortalChip course={c} slug={slug}/></span>
-    </Link>;
-   })}</div>
-   <div className="course-explorer-explainer"><span className="course-explainer-icon">✧</span><div><strong>Your choice, your teacher, your progress.</strong>
-      <p>Portal previews are open for exploration. Course access and assignments are managed through your teacher. Selecting a course sends a request; it does not replace an existing enrollment.</p></div></div>
- </div>;
+export function CourseExplorer({catalog, status, view = 'explore'}: CatalogProps & {view?: LibraryView}) {
+ return <StreamingLibrary key={view} items={publicLibraryItems(catalog, status)} signedIn={status.signedIn} view={view}/>;
 }
 export function PortalPreview({course,status}:{course:CoursePreview;status:CourseStatus}){
  const slug=course.slug as PortalSlug,d=PORTALS[slug];

@@ -12,6 +12,19 @@ A página `/dashboard` é a entrada após o login por senha ou pelo callback de 
 - Objetivo atual e acesso à ficha do aluno.
 - KPIs gerais, consistência de estudo e entregas. O botão Atualizar recarrega os dados da sessão atual.
 
+## Acesso ao catálogo no visual streaming
+
+O dashboard mantém seus KPIs e atividades. Dois atalhos conduzem às aulas e à descoberta de cursos:
+
+- Minha biblioteca → `/courses?view=mine`: mostra somente os programas contratados com acesso liberado. Cada cartão abre as séries e aulas nas rotas existentes.
+- Explorar catálogo → `/courses?view=explore`: mostra os quatro programas do catálogo público, com acesso liberado, solicitação pendente ou conteúdo em preparação identificados. Há caminhos para conhecer o curso e solicitar matrícula pelo fluxo já existente.
+
+A biblioteca usa capas compartilhadas e prateleiras horizontais, com busca e retorno ao dashboard. Os quatro programas, incluindo AgroEnglish, usam a entrada de curso em estilo streaming. As aulas, séries por nível, atividades e registros continuam nas versões existentes; nenhum player ou corpo de aula foi duplicado.
+
+Na demonstração, os atalhos usam `/gestao/portal/[id]?library=mine` e `?library=explore`, mantendo o aluno selecionado e os acessos locais. Minha biblioteca acompanha as matrículas de exemplo ativas. Abrir um curso original continua sujeito à sessão e às permissões do LMS; a demonstração não impersona o aluno.
+
+Conhecer o curso ou enviar uma solicitação não confirma pagamento nem cria acesso. Não foi adicionado checkout nem alterado o processo de aprovação operacional. O catálogo não expõe preços ou links de ofertas privadas.
+
 ## Indicadores
 
 | Indicador | Cálculo e fonte |
@@ -47,7 +60,8 @@ Indicadores sem denominador ou avaliação suficiente aparecem como “—”. F
 4. Confira progresso, sequência, dias ativos, entregas e as duas janelas dos indicadores. Concluir um episódio já creditado não deve gerar outra carga horária no dashboard.
 5. Uma conta sem matrícula deve ver o estado vazio do dashboard, sem ser enviada para a vitrine automaticamente.
 6. Para testar sem uma conta de aluno real, abra a “Visão do aluno”. Ela exibe o mesmo layout em tela inteira, com uma faixa de dados fictícios. Troque o aluno no seletor.
-7. Na gestão, crie uma segunda matrícula de exemplo para Ana, confirme o pagamento e volte à visão dela. Os dois cursos devem aparecer. Comprovante ainda em análise não concede esse acesso.
+7. No dashboard, use Minha biblioteca e depois Explorar catálogo. Confira os cartões, a busca, as indicações de acesso e os botões de matrícula. Voltar ao dashboard deve manter o caminho correto; no exemplo, deve voltar para o mesmo aluno.
+8. Na gestão, crie uma segunda matrícula de exemplo para Ana, confirme o pagamento e volte à visão dela. Os dois cursos devem aparecer. Comprovante ainda em análise não concede esse acesso.
 
 ```bash
 npm run test:dashboard

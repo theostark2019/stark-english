@@ -17,6 +17,9 @@ import {CourseArtwork} from '@/components/CourseArtwork';
 import type {PortalSlug} from '@/lib/course-portals';
 import {StudentDashboard} from '@/components/StudentDashboard';
 import {getPreviewStudentDashboard} from '@/lib/student-dashboard-preview';
+import {StreamingLibrary} from '@/components/StreamingLibrary';
+import {previewLibraryLinks, type LibraryView} from '@/lib/course-library';
+import {previewLibraryItems} from '@/lib/course-library-preview';
 
 const STORAGE_KEY = 'stark-management-preview-v1';
 type Modal =
@@ -56,7 +59,7 @@ function validWorkspace(value: unknown): value is Workspace {
     && v.enrollments.every(e => v.people.some(p => p.id === e.personId) && v.offers.some(o => o.id === e.offerId));
 }
 
-export function ManagementPreview({section, entityId}: {section: string; entityId?: string}) {
+export function ManagementPreview({section, entityId, libraryMode}: {section: string; entityId?: string; libraryMode?: LibraryView}) {
   const [data, setData] = useState<Workspace>(initialWorkspace);
   const [role, setRole] = useState<DemoRole>('Principal');
   const [ready, setReady] = useState(false);
@@ -108,7 +111,7 @@ export function ManagementPreview({section, entityId}: {section: string; entityI
   const pending = data.enrollments.filter(e => e.paymentStatus === 'Em análise').length;
   const activeLeads = data.leads.filter(l => !['Ganho', 'Perdido', 'Nutrição'].includes(l.stage)).length;
   const links: {section: string; icon: IconName; count?: number}[] = [{section: 'inicio', icon: 'home'}, {section: 'alunos', icon: 'users', count: studentCount}, {section: 'crm', icon: 'crm', count: activeLeads}, {section: 'cursos', icon: 'book'}, {section: 'ofertas', icon: 'offer'}, {section: 'matriculas', icon: 'enrollment', count: pending}, {section: 'financeiro', icon: 'finance'}];
-  if (section === 'portal') return <PreviewContext.Provider value={{data, role, section, entityId, open: setModal, close, run}}><div className="sd-preview-shell" lang="pt-BR"><header className="learning-appbar"><Link className="brand" href="/gestao">STARK <span>LEARNING</span></Link><nav aria-label="Navegação da demonstração"><Link href="/gestao">← Voltar à gestão</Link><Link href="/dashboard">Dashboard com login</Link></nav></header><div className="sd-page" role="main">{storageWarning && <div className="sd-notice" role="status">{storageWarning}</div>}{ready ? <StudentPortal id={entityId}/> : <div className="sd-dashboard"><p role="status">Preparando o dashboard do aluno...</p></div>}</div></div></PreviewContext.Provider>;
+  if (section === 'portal') return <PreviewContext.Provider value={{data, role, section, entityId, open: setModal, close, run}}><div className="sd-preview-shell" lang="pt-BR"><header className="learning-appbar"><Link className="brand" href="/gestao">STARK <span>LEARNING</span></Link><nav aria-label="Navegação da demonstração"><Link href="/gestao">← Voltar à gestão</Link><Link href="/dashboard">Dashboard com login</Link></nav></header><div className={libraryMode ? "cl-preview-page" : "sd-page"} role="main">{storageWarning && <div className="sd-notice" role="status">{storageWarning}</div>}{ready ? <StudentPortal id={entityId} libraryMode={libraryMode}/> : <div className="sd-dashboard"><p role="status">Preparando o dashboard do aluno...</p></div>}</div></div></PreviewContext.Provider>;
   return <PreviewContext.Provider value={{data, role, section, entityId, open: setModal, close, run}}>
     <div className="mg-workspace" lang="pt-BR">
       <a className="mg-skip" href="#mg-content">Ir para o conteúdo</a>
@@ -319,13 +322,19 @@ function Finance() {
   return <><PageHeading eyebrow="PAGAMENTOS MANUAIS" title={role === 'Principal' ? 'Financeiro' : 'Conferência de pagamentos'} description={role === 'Principal' ? 'Acompanhe os recebimentos e as confirmações da demonstração.' : 'Confira os comprovantes e atualize o status, sem exibir os valores financeiros.'}/>{canSeeFinance(role) && <div className="mg-stat-grid mg-stat-grid-three"><div className="mg-stat"><div><span>Recebimentos confirmados</span><Icon name="check"/></div><strong>{money(sum(paid))}</strong><small>{paid.length} pagamentos confirmados</small></div><div className="mg-stat"><div><span>Pagamentos pendentes</span><Icon name="clock"/></div><strong>{money(sum(pending))}</strong><small>{pending.length} matrículas para acompanhar</small></div><div className="mg-stat"><div><span>Comprovantes em análise</span><Icon name="enrollment"/></div><strong>{data.enrollments.filter(e => e.paymentStatus === 'Em análise').length}</strong><small>Conferência pela equipe</small></div></div>}<section className="mg-panel"><div className="mg-panel-head"><div><h2>Fila de conferência</h2><p>Pagamentos de exemplo, sem cobrança ou movimentação financeira real.</p></div><Badge tone="blue">{role}</Badge></div>{pending.length ? pending.map(e => <EnrollmentCard key={e.id} enrollment={e} showPerson/>) : <Empty title="Tudo conferido por aqui" text="Os pagamentos das matrículas de exemplo foram confirmados."/>}</section><section className="mg-panel mg-history-panel"><div className="mg-panel-head"><div><h2>Histórico de ações</h2><p>Autor, data e motivo das alterações feitas na demonstração.</p></div><Icon name="clock"/></div><div className="mg-history">{data.events.slice(0, 15).map((event, index) => <div key={`${event.id}-${index}`}><span className="mg-history-dot"/><div><p>{event.text}</p><small>{event.actor} · {dateLabel(event.at)}</small></div></div>)}</div></section></>;
 }
 
-function StudentPortal({id}: {id?: string}) {
+function StudentPortal({id, libraryMode}: {id?: string; libraryMode?: LibraryView}) {
   const {data} = usePreview(); const router = useRouter();
   const students = data.people.filter(p => p.isStudent);
   const person = students.find(p => p.id === id) || students[0];
   if (!person) return <Empty title="Cadastre o primeiro aluno" text="Depois de matricular uma pessoa, confira aqui seu dashboard."/>;
+  const links = previewLibraryLinks(person.id);
+  const selector = <label className="sd-account-select"><span>Visualizar aluno de exemplo</span><select aria-label="Visualizar aluno de exemplo" value={person.id} onChange={e => {const next=previewLibraryLinks(e.target.value);router.push(libraryMode ? next[libraryMode] : next.dashboard);}}>{students.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></label>;
+  if (libraryMode) {
+    const library = previewLibraryItems(data, person);
+    return <StreamingLibrary key={`${person.id}-${libraryMode}`} items={library.explore} ownedItems={library.mine} signedIn preview view={libraryMode} links={links} toolbar={selector}/>;
+  }
   const dashboard = getPreviewStudentDashboard(data, person);
-  return <StudentDashboard key={person.id} data={dashboard} fileHref={`/gestao/alunos/${person.id}`} toolbar={<label className="sd-account-select"><span>Visualizar aluno de exemplo</span><select aria-label="Visualizar aluno de exemplo" value={person.id} onChange={e => router.push(`/gestao/portal/${e.target.value}`)}>{students.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></label>}/>;
+  return <StudentDashboard key={person.id} data={dashboard} fileHref={`/gestao/alunos/${person.id}`} libraryLinks={links} toolbar={selector}/>;
 }
 
 function FormActions({label = 'Salvar', onClose}: {label?: string; onClose: () => void}) {return <div className="mg-form-actions"><button type="button" className="mg-btn mg-outline" onClick={onClose}>Cancelar</button><button type="submit" className="mg-btn mg-primary">{label}</button></div>;}

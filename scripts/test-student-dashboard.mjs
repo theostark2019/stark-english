@@ -3,6 +3,8 @@ import {loadProjectModule} from './load-project-module.mjs';
 const {buildStudentDashboard, emptyDashboardRecords, safeLearningHref} = loadProjectModule('src/lib/student-dashboard.ts');
 const {getStudentDashboard} = loadProjectModule('src/lib/student-dashboard-data.ts', {'server-only': {}});
 const {getPreviewStudentDashboard} = loadProjectModule('src/lib/student-dashboard-preview.ts');
+const {publicLibraryItems, libraryView, previewLibraryLinks} = loadProjectModule('src/lib/course-library.ts');
+const {previewLibraryItems} = loadProjectModule('src/lib/course-library-preview.ts');
 const {initialWorkspace, applyCommand} = loadProjectModule('src/lib/management-preview.ts');
 const now = new Date('2026-12-07T15:00:00Z');
 const records = emptyDashboardRecords();
@@ -146,4 +148,29 @@ const preview = getPreviewStudentDashboard(confirmed, confirmed.people.find(p=>p
 assert.equal(preview.courses.length, 2, 'The same preview dashboard must show every released course');
 assert.equal(preview.preview, true);
 assert.ok(preview.activities.every(a => a.href.startsWith('/courses/') || a.href.startsWith('/episodes/')), 'Preview examples must link to original lessons, never fabricated persistent assignments');
-console.log('PASS: multi-course dashboard, actionable work/review separation, calendar KPIs, credit deduplication, partial failures, authenticated ownership, pagination and payment-gated shared preview.');
+const publicCatalog = [
+  {id:'stark',slug:'stark-english',title:'Stark English',description:'Conversação',episodeCount:60,publishedCount:20,seriesCount:2,series:[{name:'SVO',levels:['A1','A2']}],publishedEpisodes:[]},
+  {id:'agro',slug:'agroenglish',title:'AgroEnglish',description:'Campo',episodeCount:144,publishedCount:12,seriesCount:8,series:[{name:'Foundations',levels:['A1']}],publishedEpisodes:[]},
+  {id:'business',slug:'business-english',title:'Business English',description:'Trabalho',episodeCount:0,publishedCount:0,seriesCount:0,series:[],publishedEpisodes:[]},
+];
+const library = publicLibraryItems(publicCatalog, {signedIn:true,enrolled:['stark-english','agroenglish'],pending:{slug:'business-english',courseId:'business',title:'Business English'}});
+assert.equal(library.length, 3, 'Browsing must show only programmes returned by the public catalogue, not invent missing ones');
+assert.equal(library.filter(c=>c.owned).length, 2, 'My library must retain every contracted programme');
+assert.ok(library.find(c=>c.slug==='business-english').pending);
+assert.equal(library.find(c=>c.slug==='business-english').owned, false, 'A pending request must not appear as paid access');
+assert.equal(library.find(c=>c.slug==='agroenglish').href, '/courses/agroenglish', 'Library entry must open the existing streaming course route');
+assert.ok(publicLibraryItems(publicCatalog,{signedIn:false,enrolled:['stark-english'],pending:null}).every(c=>!c.owned), 'Anonymous browsing must not claim an enrollment');
+assert.equal(libraryView('mine'), 'mine');
+assert.equal(libraryView('https://external.example'), 'explore');
+assert.equal(libraryView(['mine','explore']), 'explore');
+const previewLinks = previewLibraryLinks('ana');
+assert.equal(previewLinks.mine, '/gestao/portal/ana?library=mine');
+assert.equal(previewLinks.explore, '/gestao/portal/ana?library=explore');
+assert.equal(previewLinks.dashboard, '/gestao/portal/ana');
+assert.equal(previewLibraryItems(state, state.people.find(p=>p.id==='pedro')).mine.length, 0, 'A receipt alone must not add a preview library item');
+const libraryPreview = previewLibraryItems(confirmed, confirmed.people.find(p=>p.id==='ana'));
+assert.equal(libraryPreview.mine.length, 2);
+assert.equal(libraryPreview.mine.find(c=>c.id==='c-stark').href, '/courses/stark-english/catalog/svo');
+assert.equal(libraryPreview.explore.length, 4, 'The four public programmes stay available for discovery');
+assert.ok(!JSON.stringify(libraryPreview).includes('priceCents'), 'The discovery view must not serialize private offer prices');
+console.log('PASS: multi-course dashboard, actionable work/review separation, calendar KPIs, credit deduplication, partial failures, authenticated ownership, pagination, payment-gated shared preview and library/discovery navigation.');

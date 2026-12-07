@@ -36,9 +36,6 @@ export function personStatus(state: Workspace, id: string) {
   return rows.some(e => e.status === 'Ativa') ? 'Ativo' : rows.length ? 'Matrícula pendente' : 'Sem matrícula';
 }
 
-function lesson(id: string, title: string, minutes: number, content: string): CourseLesson {
-  return { id, title, minutes, kind: 'Texto', content, videoUrl: '' };
-}
 export function initialWorkspace(): Workspace {
   const people: Person[] = [
     { id: 'ana', name: 'Ana Clara Ribeiro', email: 'ana@example.com', phone: '(35) 99900-0101', level: 'A2', program: 'AgroEnglish', goal: 'Apresentar seu trabalho com cafeicultura em inglês.', isStudent: true },
@@ -54,21 +51,8 @@ export function initialWorkspace(): Workspace {
     { id: 'laura', name: 'Laura Dias', email: 'laura@example.com', phone: '(35) 99900-0111', level: 'A2', program: 'Stark English', goal: 'Encontrar uma turma no período noturno.', isStudent: false },
     { id: 'gabriel', name: 'Gabriel Melo', email: 'gabriel@example.com', phone: '(35) 99900-0112', level: 'A2', program: 'AgroEnglish', goal: 'Ampliar seu vocabulário profissional.', isStudent: false },
   ];
-  const courses: ManagedCourse[] = [
-    { id: 'c-agro', title: 'Agriculture 101', program: 'AgroEnglish', level: 'A2', description: 'Use o inglês para apresentar uma propriedade, descrever culturas e conversar sobre o trabalho no campo.', status: 'Publicado', modules: [
-      { id: 'm-agro-1', title: 'Meet the farm', lessons: [lesson('l-agro-1', 'Apresentando a propriedade', 25, 'Exemplo de aula: My name is Ana. I work on a coffee farm in Minas Gerais. We grow coffee and welcome visitors.\n\nSua tarefa: escreva uma apresentação curta da sua propriedade ou de um lugar que você conhece.'), lesson('l-agro-2', 'Pessoas e atividades no campo', 30, 'Exemplo de atividade: descreva três pessoas e o que elas fazem na propriedade. Use work, grow, help e take care of.')] },
-      { id: 'm-agro-2', title: 'Describe your work', lessons: [lesson('l-agro-3', 'Uma rotina de trabalho', 35, 'Organize sua rotina: First, we check the plants. Then, we prepare the equipment. Finally, we record the results.')] },
-    ] },
-    { id: 'c-stark', title: 'SVO · Primeiras conversas', program: 'Stark English', level: 'A1', description: 'Construa suas primeiras frases e leve o vocabulário para situações do dia a dia.', status: 'Publicado', modules: [
-      { id: 'm-stark-1', title: 'Você e o seu mundo', lessons: [lesson('l-stark-1', 'Tell me about yourself', 25, 'My name is Marina. I live in Lavras. I study English because I want to travel.\n\nComplete a apresentação com suas próprias informações.'), lesson('l-stark-2', 'O que você faz todos os dias?', 30, 'Combine um sujeito, uma ação e um complemento: I study English. She works at a school. We drink coffee in the morning.')] },
-    ] },
-    { id: 'c-business', title: 'English for real meetings', program: 'Business English', level: 'B1', description: 'Apresente ideias, alinhe tarefas e participe de reuniões com mais clareza.', status: 'Publicado', modules: [
-      { id: 'm-business-1', title: 'Converse com a sua equipe', lessons: [lesson('l-business-1', 'Apresente seu trabalho', 35, 'I help the team improve our processes. My main responsibility is to organize information and communicate the next steps.\n\nDescreva sua função e um resultado do seu trabalho.'), lesson('l-business-2', 'Uma reunião com propósito', 40, 'Defina o objetivo, apresente duas ideias e combine os próximos passos de uma reunião de trabalho.')] },
-    ] },
-    { id: 'c-med', title: 'Clinical conversations', program: 'Med-English', level: 'B2', description: 'Pratique comunicação em saúde com situações fictícias e linguagem profissional.', status: 'Rascunho', modules: [
-      { id: 'm-med-1', title: 'Professional introductions', lessons: [lesson('l-med-1', 'Seu trabalho em um congresso', 35, 'Prepare uma apresentação profissional sobre sua área, suas responsabilidades e um tema que você gostaria de discutir. Use somente casos fictícios nesta demonstração.')] },
-    ] },
-  ];
+  // Courses and lessons come exclusively from the existing catalogue.
+  const courses: ManagedCourse[] = [];
   const offers: Offer[] = [
     { id: 'o-agro', title: 'AgroEnglish · acompanhamento mensal', type: 'Atendimento mensal', courseIds: ['c-agro'], priceCents: 32000, accessDays: 30, graceDays: 5, hours: 4, visibilities: ['Pública'] },
     { id: 'o-stark', title: 'Stark English · grupo essencial', type: 'Curso', courseIds: ['c-stark'], priceCents: 20000, accessDays: 30, graceDays: 5, hours: 0, visibilities: ['Pública'] },
@@ -109,7 +93,8 @@ export type Command =
   | { type: 'course.create'; course: Omit<ManagedCourse, 'id' | 'modules'> }
   | { type: 'course.update'; courseId: string; course: Omit<ManagedCourse, 'id' | 'modules'> }
   | { type: 'module.create'; courseId: string; title: string }
-  | { type: 'lesson.create'; courseId: string; moduleId: string; lesson: Omit<CourseLesson, 'id'> }
+  | { type: 'lesson.create'; courseId: string; moduleId: string; lesson: Omit<CourseLesson, 'id' | 'source'> }
+  | { type: 'lesson.update'; courseId: string; moduleId: string; lessonId: string; lesson: Omit<CourseLesson, 'id' | 'source'> }
   | { type: 'offer.create'; offer: Omit<Offer, 'id'> }
   | { type: 'enrollment.create'; personId: string; offerId: string }
   | { type: 'receipt.send'; enrollmentId: string }
@@ -203,15 +188,24 @@ export function applyCommand(input: Workspace, role: DemoRole, command: Command,
       ensure(command.title.trim(), 'Dê um nome ao módulo.'); courseById(command.courseId).modules.push({ id, title: command.title.trim(), lessons: [] });
       event(`Módulo ${command.title.trim()} adicionado ao curso.`); break;
     }
-    case 'lesson.create': {
+    case 'lesson.create':
+    case 'lesson.update': {
       const moduleRow = courseById(command.courseId).modules.find(m => m.id === command.moduleId); ensure(moduleRow, 'Módulo não encontrado.');
+      const target = command.type === 'lesson.update' ? moduleRow.lessons.find(l => l.id === command.lessonId) : undefined;
+      if (command.type === 'lesson.update') {
+        ensure(target, 'Rascunho não encontrado.');
+        ensure(!target.source, 'Aulas do acervo são editadas na plataforma original.');
+      }
+      ensure(!('source' in command.lesson), 'Use o vínculo da aula existente, sem criar uma cópia.');
       ensure(command.lesson.title.trim(), 'Dê um nome à aula.');
       ensure(Number.isFinite(command.lesson.minutes) && command.lesson.minutes > 0 && command.lesson.minutes <= 600, 'Informe uma duração entre 1 e 600 minutos.');
       ensure(['Texto', 'Vídeo', 'Atividade', 'Encontro ao vivo'].includes(command.lesson.kind), 'Tipo de aula inválido.');
       if (command.lesson.videoUrl) { let valid = false; try { valid = new URL(command.lesson.videoUrl).protocol === 'https:'; } catch {} ensure(valid, 'Use um endereço de vídeo HTTPS válido.'); }
       if (command.lesson.kind === 'Vídeo') ensure(command.lesson.videoUrl, 'Informe o endereço HTTPS do vídeo.');
       else ensure(command.lesson.content.trim(), 'Adicione o conteúdo ou as instruções da aula.');
-      moduleRow.lessons.push({ ...command.lesson, id }); event(`Aula ${command.lesson.title} adicionada ao módulo ${moduleRow.title}.`); break;
+      if (target) Object.assign(target, command.lesson);
+      else moduleRow.lessons.push({ ...command.lesson, id });
+      event(`Rascunho ${command.lesson.title} ${target ? 'atualizado' : 'adicionado'} no módulo ${moduleRow.title}.`); break;
     }
     case 'offer.create': {
       ensure(role === 'Principal', 'O Principal configura ofertas e preços nesta demonstração.'); const offer = command.offer;

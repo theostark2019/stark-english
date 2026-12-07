@@ -58,8 +58,10 @@ SVO preserva 15 aulas e 5 revisões, em 5 blocos. DVC preserva 30 aulas e 10 rev
 - Códigos de episódio são a chave de correspondência: SVO e DVC não aparecem duas vezes como coleção e série.
 - Os quatro programas mantêm seus nomes; coleções e séries viram percursos de gestão e agrupam as aulas reais.
 - Aulas e revisões mantêm a ordem, o código, o nível e o estado de publicação.
-- SVO e AgroEnglish usam os modelos já escritos no código. As demais unidades mostram o registro e um link para a aula original, sem copiar corpos de aulas privados para o catálogo cliente.
-- O painel permite consultar conteúdos nativos e abrir os percursos originais, mantendo suas atividades, mídias e registros.
+- A gestão mantém apenas metadados e vínculos. Selecionar qualquer aula do acervo abre diretamente sua interface original, na mesma aba, com as atividades, mídias e registros existentes.
+- A prévia de leitura em modal foi removida. Nenhum texto ou exercício é reconstruído no painel; a atualização remove as cópias guardadas pela versão anterior no mesmo navegador.
+- Rascunhos locais abrem somente o formulário de autoria. O editor não cria outra tela de aula nem permite editar uma referência do acervo.
+- A identidade escura, as capas e a navegação ligam gestão e catálogo do aluno; as coleções são exibidas em prateleiras horizontais.
 - Referências e planos ficam identificados como tais. Quantidade prevista não conta como aula cadastrada ou publicada.
 - A visão do aluno de exemplo filtra unidades do acervo para mostrar somente as publicadas.
 - Cursos, módulos e aulas de teste criados localmente são preservados ao integrar um novo catálogo no mesmo navegador e origem.
@@ -68,7 +70,7 @@ SVO preserva 15 aulas e 5 revisões, em 5 blocos. DVC preserva 30 aulas e 10 rev
 
 ## Verificação
 
-O teste de cruzamento exige correspondência de todos os 236 códigos, sem duplicação, e preservação de todos os estados de publicação. Verifica também SVO 15+5, DVC 30+10, AgroEnglish 48+96, Med-English 32, Business sem aulas fictícias e preservação de rascunhos locais.
+O teste de cruzamento exige correspondência de todos os 236 códigos, sem duplicação, e preservação de todos os estados de publicação. Verifica também SVO 15+5, DVC 30+10, AgroEnglish 48+96, Med-English 32, Business sem aulas fictícias preservação de rascunhos locais, destinos das aulas originais e remoção das cópias persistidas pela prévia anterior.
 
 ```bash
 npm run test:catalog

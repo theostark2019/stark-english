@@ -470,9 +470,9 @@ body:has(.stream-course-shell){background:#02121c;color:#e8f4fa}
 body:has(.stream-course-shell) > .top{display:none}
 body:has(.stream-course-shell) > footer{display:none}
 body:has(.stream-course-shell) > main{max-width:none;margin:0;padding:0;min-height:100vh}
-.stream-course-shell{--sc-accent:#30e7ba;--sc-bright:#0fe6b2;--sc-muted:#99b8c8;
- --sc-border:#24485a;--sc-ink:#eefbff;--sc-surface:#09222f;
- background:radial-gradient(ellipse at 47% -14%,#0a2a3d 0%,transparent 48%),linear-gradient(180deg,#051a28,#02121b 77%);
+.stream-course-shell{--sc-accent:#30e7ba;--sc-bright:#0fe6b2;--sc-muted:var(--stark-muted);
+ --sc-border:var(--stark-border);--sc-ink:var(--stark-ink);--sc-surface:var(--stark-surface);
+ background:var(--stark-canvas);
  color:var(--sc-ink);min-height:100vh;padding:0 19px 26px;
  font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 .stream-course-shell.theme-stark-english{--sc-accent:#ff9b7a;--sc-bright:#ffbd87}

@@ -1,0 +1,33 @@
+/* Shared identity for the existing learning portals and the management workspace. */
+:root {
+  --stark-background: #02121c;
+  --stark-canvas: radial-gradient(ellipse at 47% -14%, #0a2a3d 0%, transparent 48%), linear-gradient(180deg, #051a28, #02121b 77%);
+  --stark-surface: #09222f;
+  --stark-surface-raised: #102f40;
+  --stark-surface-strong: #041824;
+  --stark-border: #24485a;
+  --stark-ink: #eefbff;
+  --stark-secondary: #c0d4df;
+  --stark-muted: #9fbcca;
+  --stark-gold: #efc27c;
+  --stark-success: #91dfb8;
+  --stark-success-bg: #153b30;
+  --stark-warning-bg: #3d321e;
+  --stark-error: #ffb6b6;
+  --stark-error-bg: #442932;
+}
+.learning-appbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  padding: 12px 26px; border-bottom: 1px solid var(--stark-border);
+  background: var(--stark-surface-strong); color: var(--stark-ink); font-size: .8rem;
+}
+.learning-appbar a {color: var(--stark-secondary); text-decoration: none}
+.learning-appbar .brand {color: var(--stark-ink); font-size: .85rem; white-space: nowrap}
+.learning-appbar .brand span {color: var(--stark-gold)}
+.learning-appbar nav {display: flex; align-items: center; gap: 22px; flex-wrap: wrap}
+.learning-appbar a:hover {color: var(--stark-gold)}
+.learning-appbar a:focus-visible {outline: 3px solid var(--stark-gold); outline-offset: 4px}
+@media (max-width: 600px) {
+  .learning-appbar {padding: 12px 16px; align-items: flex-start; flex-direction: column; gap: 10px}
+  .learning-appbar nav {gap: 18px; font-size: .75rem}
+}

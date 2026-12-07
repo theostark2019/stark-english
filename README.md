@@ -5,6 +5,10 @@
 
 A modular learning management system for **AgroEnglish**, **Med-English**, and future Stark courses. Teacher assignment, student work, and authentic performance feedback share the same infrastructure.
 
+## Management preview
+
+The `feature/gestao-navegavel` branch opens at `/gestao`: a Portuguese management demonstration with fictional students, a working local CRM, course/module/lesson authoring, offers, enrollment, manual payment confirmation and an example student portal. Demo edits stay in the browser and do not write to the operational database. Existing learning routes remain available at `/courses`. See [the management preview guide](docs/MANAGEMENT_PREVIEW.md) for acceptance steps and security limits.
+
 ## Development
 
 The implementation lives on the `feature/reusable-lesson-submissions` branch until it is reviewed.

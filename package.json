@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:management": "node scripts/test-management-preview.mjs",
-    "test:catalog": "node scripts/test-existing-catalog.mjs"
+    "test:catalog": "node scripts/test-existing-catalog.mjs",
+    "test:dashboard": "node scripts/test-student-dashboard.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.6.1",

@@ -3,7 +3,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-export function loadProjectModule(entry) {
+export function loadProjectModule(entry, externals = {}) {
   const root = process.cwd();
   const cache = new Map();
   function load(file) {
@@ -18,6 +18,7 @@ export function loadProjectModule(entry) {
     if (errors.length) throw new Error(`${filename}: ${errors.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n')).join('\n')}`);
     const code = compiled.outputText;
     const requireSource = specifier => {
+      if (Object.prototype.hasOwnProperty.call(externals, specifier)) return externals[specifier];
       if (specifier.startsWith('@/')) return load(path.join(root, 'src', specifier.slice(2)));
       if (specifier.startsWith('.')) return load(path.resolve(path.dirname(filename), specifier));
       throw new Error(`Unexpected external import: ${specifier}`);

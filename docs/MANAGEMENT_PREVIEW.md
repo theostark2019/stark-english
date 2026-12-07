@@ -11,7 +11,7 @@ Este protótipo responde à revisão de 7 de dezembro de 2026: o ponto de entrad
 - `/gestao/ofertas`: cursos e horas incluídos, preço, duração de acesso, carência e quatro visibilidades combináveis. São configurações da demonstração; não existem vitrine comercial nem links privados operacionais nesse protótipo.
 - `/gestao/matriculas`: matrícula pendente, simulação de comprovante, confirmação manual e liberação pelo Principal com motivo.
 - `/gestao/financeiro`: valores fictícios para o Principal; conferência sem totais para o Administrativo; histórico local das ações.
-- `/gestao/portal/[id]`: visão do aluno de exemplo, com cursos liberados pelas ações da demonstração e links para as aulas originais publicadas. Rascunhos locais aparecem como conteúdo em preparação.
+- `/gestao/portal/[id]`: o mesmo componente do dashboard pós-login, em tela inteira, com cursos liberados, próximas atividades, fila de correção e KPIs ilustrativos. A faixa de demonstração identifica que os dados são fictícios. Veja [o dashboard do aluno](STUDENT_DASHBOARD.md).
 
 ## Percurso de aceite
 
@@ -43,6 +43,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm run test:management
 npm run test:catalog
+npm run test:dashboard
 node scripts/test-stark02-content.mjs
 npm run build
 ```

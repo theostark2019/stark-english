@@ -6,11 +6,11 @@ import { usePathname } from 'next/navigation';
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   if (pathname === '/gestao' || pathname.startsWith('/gestao/')) return <>{children}</>;
-  const learning = ['/courses', '/series', '/episodes', '/lessons'].some(path => pathname === path || pathname.startsWith(path + '/'));
+  const learning = ['/dashboard', '/courses', '/series', '/episodes', '/lessons'].some(path => pathname === path || pathname.startsWith(path + '/'));
   return <>
     <header className={learning ? 'learning-appbar' : 'top'}>
-      <Link className="brand" href="/courses">STARK <span>LEARNING</span></Link>
-      {learning ? <nav aria-label="Navegação Stark Learning"><Link href="/courses">Catálogo</Link><Link href="/gestao/cursos">Gestão de cursos</Link><Link href="/dashboard">Minha aprendizagem</Link></nav> : <nav><Link href="/gestao">Painel de gestão em teste</Link><Link href="/courses">Explore courses</Link><Link href="/dashboard">My learning</Link><Link href="/learning">My student file</Link><Link href="/teacher">Supervision</Link><Link href="/teacher/reviews">Reviews</Link></nav>}
+      <Link className="brand" href={pathname === "/dashboard" ? "/dashboard" : "/courses"}>STARK <span>LEARNING</span></Link>
+      {pathname === "/dashboard" ? <nav aria-label="Navegação do aluno"><Link href="/dashboard" aria-current="page">Meu dashboard</Link><a href="#sd-my-courses">Meus cursos</a><Link href="/learning">Minha ficha</Link></nav> : learning ? <nav aria-label="Navegação Stark Learning"><Link href="/courses">Catálogo</Link><Link href="/gestao/cursos">Gestão de cursos</Link><Link href="/dashboard" aria-current={pathname === "/dashboard" ? "page" : undefined}>Meu dashboard</Link></nav> : <nav><Link href="/gestao">Painel de gestão em teste</Link><Link href="/courses">Explore courses</Link><Link href="/dashboard">My learning</Link><Link href="/learning">My student file</Link><Link href="/teacher">Supervision</Link><Link href="/teacher/reviews">Reviews</Link></nav>}
     </header>
     <main>{children}</main>
     <footer>Stark Learning · Learn through real situations</footer>

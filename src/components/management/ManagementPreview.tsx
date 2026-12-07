@@ -15,6 +15,8 @@ import {catalogMetrics, CATALOG_CAPTURED_AT, integrateExistingCatalog} from '@/l
 import {catalogKindLabel, catalogStageLabel} from '@/lib/catalog-types';
 import {CourseArtwork} from '@/components/CourseArtwork';
 import type {PortalSlug} from '@/lib/course-portals';
+import {StudentDashboard} from '@/components/StudentDashboard';
+import {getPreviewStudentDashboard} from '@/lib/student-dashboard-preview';
 
 const STORAGE_KEY = 'stark-management-preview-v1';
 type Modal =
@@ -106,6 +108,7 @@ export function ManagementPreview({section, entityId}: {section: string; entityI
   const pending = data.enrollments.filter(e => e.paymentStatus === 'Em análise').length;
   const activeLeads = data.leads.filter(l => !['Ganho', 'Perdido', 'Nutrição'].includes(l.stage)).length;
   const links: {section: string; icon: IconName; count?: number}[] = [{section: 'inicio', icon: 'home'}, {section: 'alunos', icon: 'users', count: studentCount}, {section: 'crm', icon: 'crm', count: activeLeads}, {section: 'cursos', icon: 'book'}, {section: 'ofertas', icon: 'offer'}, {section: 'matriculas', icon: 'enrollment', count: pending}, {section: 'financeiro', icon: 'finance'}];
+  if (section === 'portal') return <PreviewContext.Provider value={{data, role, section, entityId, open: setModal, close, run}}><div className="sd-preview-shell" lang="pt-BR"><header className="learning-appbar"><Link className="brand" href="/gestao">STARK <span>LEARNING</span></Link><nav aria-label="Navegação da demonstração"><Link href="/gestao">← Voltar à gestão</Link><Link href="/dashboard">Dashboard com login</Link></nav></header><div className="sd-page" role="main">{storageWarning && <div className="sd-notice" role="status">{storageWarning}</div>}{ready ? <StudentPortal id={entityId}/> : <div className="sd-dashboard"><p role="status">Preparando o dashboard do aluno...</p></div>}</div></div></PreviewContext.Provider>;
   return <PreviewContext.Provider value={{data, role, section, entityId, open: setModal, close, run}}>
     <div className="mg-workspace" lang="pt-BR">
       <a className="mg-skip" href="#mg-content">Ir para o conteúdo</a>
@@ -136,7 +139,6 @@ export function ManagementPreview({section, entityId}: {section: string; entityI
             {section === 'ofertas' && <Offers/>}
             {section === 'matriculas' && <Enrollments/>}
             {section === 'financeiro' && <Finance/>}
-            {section === 'portal' && <StudentPortal id={entityId}/>}
           </>}
           <div className="mg-page-footer"><span>Stark Learning · Aprender para fazer acontecer.</span><span>Protótipo de gestão · 2026</span></div>
         </main>
@@ -220,9 +222,6 @@ const portalForProgram = (program: string): PortalSlug => ({'Stark English': 'st
 function CatalogSourceInfo({course}: {course: ManagedCourse}) {
   if (!course.source) return null;
   return <div className="mg-catalog-origin mg-catalog-origin-detail"><Icon name="book"/><div><strong>{catalogKindLabel(course.source.kind)} do acervo existente</strong><p>{course.source.published} unidades publicadas · conferido em {dateLabel(course.source.snapshotAt)}. Ao selecionar uma aula, você abre a versão existente com suas atividades e mídia.</p></div><Link href={course.source.route} className="mg-btn mg-outline">Ver no catálogo do aluno</Link></div>;
-}
-function studentModules(course: ManagedCourse) {
-  return course.modules.map(m => ({...m, lessons: m.lessons.filter(l => !l.source || l.source.status === 'published')})).filter(m => m.lessons.length);
 }
 function Courses() {
   const {data, role, open} = usePreview();
@@ -321,10 +320,12 @@ function Finance() {
 }
 
 function StudentPortal({id}: {id?: string}) {
-  const {data} = usePreview(); const router = useRouter(); const students = data.people.filter(p => p.isStudent); const person = data.people.find(p => p.id === id) || students[0];
-  if (!person) return <Empty title="Cadastre o primeiro aluno" text="Depois de matricular uma pessoa, confira aqui sua visão de acesso."/>;
-  const courses = activeCourses(data, person.id); const pending = data.enrollments.filter(e => e.personId === person.id && e.status !== 'Ativa');
-  return <><PageHeading eyebrow="EXPERIÊNCIA DO ALUNO · DEMONSTRAÇÃO" title={`Olá, ${person.name.split(' ')[0]}.`} description="Este é o conteúdo liberado para você. Cada novo aprendizado começa com um próximo passo."><label className="mg-portal-select"><span>Visualizar aluno de exemplo</span><select aria-label="Visualizar aluno de exemplo" value={person.id} onChange={e => router.push(`/gestao/portal/${e.target.value}`)}>{students.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></label></PageHeading><div className="mg-student-welcome"><Badge tone="green">Sua jornada com a Stark</Badge><h2>Aprender para fazer acontecer.</h2><p>{person.goal}</p><small>{courses.length} curso(s) com acesso ativo · Nível estimado {person.level}</small></div><section className="mg-panel"><div className="mg-panel-head"><div><h2>Meus cursos</h2><p>Explore os módulos e as aulas publicadas do seu percurso.</p></div><Icon name="book"/></div>{courses.length ? <div className="mg-portal-courses">{courses.map(c => <article key={c.id}><div className="mg-portal-course-head"><span className={`mg-course-mini mg-program-${PROGRAMS.indexOf(c.program as typeof PROGRAMS[number])}`}><Icon name="book"/></span><div><h3>{c.title}</h3><p>{c.program} · {c.level}</p></div><Badge tone="green">Acesso liberado</Badge></div>{studentModules(c).map(m => <details key={m.id} className="mg-portal-module"><summary>{m.title}<span>{m.lessons.length} aulas</span></summary>{m.lessons.map(l => <LessonRow key={l.id} lesson={l} courseId={c.id} moduleId={m.id} studentView/>)}</details>)}{!studentModules(c).length && <p className="mg-inset-text">Este percurso ainda não possui aulas publicadas. O planejamento está disponível no painel de gestão.</p>}</article>)}</div> : <Empty title="Seu próximo curso está a caminho" text="O curso aparecerá aqui após a confirmação do pagamento ou a liberação do Principal."/>}</section>{pending.length > 0 && <section className="mg-panel"><div className="mg-panel-head"><div><h2>Aguardando liberação</h2><p>O envio de comprovante não libera o curso automaticamente.</p></div></div>{pending.map(e => <div key={e.id} className="mg-offer-line"><Icon name="clock"/><span><strong>{data.offers.find(o => o.id === e.offerId)?.title}</strong><small>Pagamento: {e.paymentStatus}</small></span><Badge tone="amber">Pendente</Badge></div>)}</section>}<Link className="mg-text-link" href={`/gestao/alunos/${person.id}`}>Voltar à ficha de gestão</Link></>;
+  const {data} = usePreview(); const router = useRouter();
+  const students = data.people.filter(p => p.isStudent);
+  const person = students.find(p => p.id === id) || students[0];
+  if (!person) return <Empty title="Cadastre o primeiro aluno" text="Depois de matricular uma pessoa, confira aqui seu dashboard."/>;
+  const dashboard = getPreviewStudentDashboard(data, person);
+  return <StudentDashboard key={person.id} data={dashboard} fileHref={`/gestao/alunos/${person.id}`} toolbar={<label className="sd-account-select"><span>Visualizar aluno de exemplo</span><select aria-label="Visualizar aluno de exemplo" value={person.id} onChange={e => router.push(`/gestao/portal/${e.target.value}`)}>{students.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></label>}/>;
 }
 
 function FormActions({label = 'Salvar', onClose}: {label?: string; onClose: () => void}) {return <div className="mg-form-actions"><button type="button" className="mg-btn mg-outline" onClick={onClose}>Cancelar</button><button type="submit" className="mg-btn mg-primary">{label}</button></div>;}

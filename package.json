@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "test:management": "node scripts/test-management-preview.mjs",
     "test:catalog": "node scripts/test-existing-catalog.mjs",
-    "test:dashboard": "node scripts/test-student-dashboard.mjs"
+    "test:dashboard": "node scripts/test-student-dashboard.mjs",
+    "test:teacher": "node scripts/test-teacher-dashboard.mjs",
+    "test:teacher:security": "node scripts/test-teacher-security.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.6.1",
@@ -19,6 +21,7 @@
     "react-dom": "19.1.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.2",
     "@types/node": "22.15.30",
     "@types/react": "19.1.8",
     "@types/react-dom": "19.1.6",

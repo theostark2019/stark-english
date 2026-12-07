@@ -1,5 +1,6 @@
 'use client';
 import {useState} from 'react';
+import {useTeacherReviewTime} from '@/lib/use-teacher-review-time';
 import {browserClient} from '@/lib/supabase/browser';
 type Attempt={id:string;student_id:string;status:string;claimed_by:string|null;episode_id:string};
 type Response={id:string;activity_key:string;field_key:string;response:Record<string,unknown>};
@@ -107,6 +108,7 @@ function responseDisplay(row:Response){
 export function TeacherReview({attempt,responses,files,history=[],currentTeacher,criteria,studentName,episodeTitle}:{attempt:Attempt;responses:Response[];files:FileRow[];history?:EvidenceVersion[];currentTeacher:string;criteria:Criterion[];studentName:string;episodeTitle:string}){
  const [status,setStatus]=useState(attempt.status),[claimedBy,setClaimedBy]=useState(attempt.claimed_by);
  const [feedback,setFeedback]=useState(''),[scores,setScores]=useState<Record<string,number>>({}),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const timer=useTeacherReviewTime(attempt.id,status==='claimed'&&claimedBy===currentTeacher);
  async function claim(){
   setBusy(true);setMessage('');
   const {error}=await browserClient().rpc('claim_lesson_attempt',{p_attempt:attempt.id});
@@ -115,6 +117,7 @@ export function TeacherReview({attempt,responses,files,history=[],currentTeacher
  }
  async function review(outcome:'finalized'|'revision_requested'){
   setBusy(true);setMessage('');
+  await timer.flush();
   const {error}=await browserClient().rpc('review_lesson_attempt',{p_attempt:attempt.id,p_outcome:outcome,p_feedback:feedback,p_scores:scores});
   if(error)setMessage(error.message);else{setStatus(outcome);setMessage('Teacher review saved: '+outcome.replaceAll('_',' '))}
   setBusy(false);
@@ -124,6 +127,7 @@ export function TeacherReview({attempt,responses,files,history=[],currentTeacher
   if(error)setMessage(error.message);else window.open(data.signedUrl,'_blank','noopener,noreferrer');
  }
  return <section className="panel"><a href="/teacher/reviews">← Review queue</a><h1>{episodeTitle} · Review</h1><p><strong>Student:</strong> {studentName}</p><p><span className="tag">{status.replaceAll('_',' ')}</span></p>
+  {status==='claimed'&&claimedBy===currentTeacher&&<p role="status">Tempo de correção registrado: {Math.floor(timer.seconds/60)} min {timer.seconds%60} s · pausa ao sair da página ou após 1 min sem interação.</p>}{timer.warning&&<p role="status" className="notice">{timer.warning}</p>}
   <h2>Evidence and submissions</h2>{responses.length===0&&<p>No written evidence saved.</p>}
   <div className="responses">{responses.slice().sort((a,b)=>activityOrder.indexOf(a.activity_key)-activityOrder.indexOf(b.activity_key)||a.field_key.localeCompare(b.field_key)).map(r=><section className="response" key={r.id}><strong>{r.activity_key.replaceAll('_',' ')} · {responseLabel(r.field_key)}</strong><p style={{whiteSpace:'pre-wrap'}}>{responseDisplay(r)}</p></section>)}</div>
   <h2>Audio and attached evidence</h2>{!files.length&&<p>No files submitted.</p>}{files.map(f=><p key={f.id}><button className="secondary" onClick={()=>open(f.storage_path)}>Open {f.activity_key.replaceAll('_',' ')} · {f.mime_type}</button></p>)}

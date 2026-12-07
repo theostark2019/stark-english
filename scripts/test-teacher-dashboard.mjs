@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import * as jsxRuntime from 'react/jsx-runtime';
+import {loadProjectModule} from './load-project-module.mjs';
+const {buildTeacherDashboard,emptyTeacherRecords,teacherMonth}=loadProjectModule('src/lib/teacher-dashboard.ts');
+const {teacherPreviewRecords}=loadProjectModule('src/lib/teacher-dashboard-preview.ts');
+const {getTeacherDashboard}=loadProjectModule('src/lib/teacher-dashboard-data.ts',{'server-only':{}});
+const now=new Date('2026-12-07T18:00:00Z'),fixture=teacherPreviewRecords(true,now);
+let checks=0;
+const value=(d,key)=>d.kpis.find(k=>k.key===key).value;
+let d=buildTeacherDashboard(fixture,now);
+assert.equal(value(d,'students'),6);assert.equal(value(d,'conversion'),75);assert.equal(value(d,'lifetimeTaught'),25);assert.equal(value(d,'created'),2);checks+=4;
+const duplicate=structuredClone(fixture);duplicate.students.push(duplicate.students[0]);duplicate.meetings.push(duplicate.meetings[0]);duplicate.reviews.push({...duplicate.reviews[0],id:'duplicate-review',attemptId:'duplicate-attempt'});
+assert.equal(value(buildTeacherDashboard(duplicate,now),'students'),6);assert.equal(value(buildTeacherDashboard(duplicate,now),'lifetimeTaught'),25);assert.equal(value(buildTeacherDashboard(duplicate,now),'supervised'),value(d,'supervised'));checks+=3;
+const unknown=structuredClone(fixture);unknown.teacher.settlementsFrom=null;unknown.credits=[];unknown.outcomes=[];unknown.reviewSessions=[];
+const u=buildTeacherDashboard(unknown,now);assert.equal(value(u,'unsettled'),null);assert.equal(value(u,'credits'),null);assert.equal(value(u,'attendance'),null);assert.equal(u.business.hourValueCents,null);checks+=4;
+assert.equal(teacherMonth('9999-12',now),'2026-12');assert.equal(teacherMonth('2027-01',now),'2026-12');assert.equal(teacherMonth('2026-02',now),'2026-02');checks+=3;
+const zero=buildTeacherDashboard(emptyTeacherRecords(),now);assert.equal(value(zero,'students'),0);assert.equal(value(zero,'conversion'),null);assert.equal(value(zero,'relationship'),null);assert.ok(!JSON.stringify(zero).includes('NaN'));checks+=4;
+const nameless=structuredClone(fixture);nameless.teacher.name=null;nameless.students[0].name=null;assert.equal(buildTeacherDashboard(nameless,now).teacher.name,'Professor');assert.equal(buildTeacherDashboard(nameless,now).students[0].name,'Aluno');checks+=2;
+const regular=structuredClone(fixture);regular.teacher.entrepreneur=false;
+assert.equal(buildTeacherDashboard(regular,now).business,null);checks++;
+assert.equal(d.business.billedCents,252000);assert.equal(d.business.receivedCents,200000);assert.equal(d.business.netCents,120000);assert.equal(d.business.ticketCents,42000);assert.equal(d.business.liquidity,985000/210000);
+assert.equal(d.business.forecast[0].grossCents,252000);assert.equal(d.business.forecast[0].netCents,141760);checks+=7;
+const noReserve=structuredClone(fixture);noReserve.business.settings.reservePct=null;
+assert.equal(buildTeacherDashboard(noReserve,now).business.forecast[0].netCents,null);checks++;
+const noForecast=structuredClone(fixture);noForecast.business.entries=noForecast.business.entries.filter(e=>e.status!=='forecast');
+assert.equal(buildTeacherDashboard(noForecast,now).business.forecast[0].grossCents,null);checks++;
+const futurePayment=structuredClone(fixture);futurePayment.business.entries.push({id:'future-paid',kind:'income',label:'Future',clientKey:'client',amountCents:900000,competence:'2026-12-01',dueOn:'2026-12-08',paidOn:'2026-12-08',status:'paid'});
+assert.equal(buildTeacherDashboard(futurePayment,now).business.receivedCents,200000);checks++;
+const timezone=emptyTeacherRecords();timezone.meetings=[{id:'tz',studentId:'s',studentName:'S',startsAt:'2026-12-01T02:30:00Z',minutes:60,status:'held'}];
+assert.equal(value(buildTeacherDashboard(timezone,now),'taught'),0);assert.equal(value(buildTeacherDashboard(timezone,now,{period:'2026-11'}),'taught'),1);checks+=2;
+const cancelled=structuredClone(fixture);cancelled.meetings.find(m=>m.id==='demo-cancel').status='held';
+assert.equal(value(buildTeacherDashboard(cancelled,now),'attendance'),100);checks++;
+const packs=emptyTeacherRecords();packs.students=[{id:'s',linkedId:'s',name:'Student',since:null,imported:false}];packs.credits=[{id:'pack',studentId:'s',lessons:4,minutesPerLesson:30,startsOn:'2026-12-01',endsOn:null}];packs.meetings=[{id:'one',studentId:'s',studentName:'Student',startsAt:'2026-12-05T12:00:00Z',minutes:60,status:'held'}];
+assert.equal(value(buildTeacherDashboard(packs,now),'credits'),2);checks++;
+const complete=structuredClone(fixture);complete.assignments[0].status='submitted';assert.equal(buildTeacherDashboard(complete,now).overdue.length,2);checks++;
+const calls=[];const api={rpc:async(name,...args)=>{calls.push({name,args});return {data:name==='teacher_business_payload'?fixture.business:{...fixture,business:null},error:null};}};
+const loaded=await getTeacherDashboard(api,'demo-teacher','2026-12',now);assert.ok(loaded.business);assert.equal(calls.length,2);assert.ok(calls.every(c=>c.args.length===0));checks+=3;
+calls.length=0;await getTeacherDashboard({rpc:async(name)=>{calls.push(name);return {data:{...regular,business:fixture.business},error:null};}},'demo-teacher',undefined,now);assert.deepEqual(calls,['teacher_dashboard_payload']);checks++;
+await assert.rejects(()=>getTeacherDashboard(api,'another-teacher',undefined,now));checks++;
+const failed=await getTeacherDashboard({rpc:async name=>name==='teacher_business_payload'?{data:null,error:{message:'Permission'}}:{data:fixture,error:null}},'demo-teacher',undefined,now);assert.equal(failed.business,null);assert.ok(failed.unavailable.includes('Financeiro'));checks+=2;
+const {TeacherDashboard}=loadProjectModule('src/components/TeacherDashboard.tsx',{
+ react:React,'react/jsx-runtime':jsxRuntime,'next/navigation':{useRouter:()=>({refresh(){}})},
+ 'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)},
+ '@/lib/supabase/browser':{browserClient:()=>{throw new Error('No SSR writes');}},
+});
+const ordinaryHtml=renderToStaticMarkup(React.createElement(TeacherDashboard,{data:buildTeacherDashboard(regular,now,{preview:true})}));
+assert.ok(ordinaryHtml.includes('Precisa de correção'));assert.ok(ordinaryHtml.includes('Meus alunos'));assert.ok(!ordinaryHtml.includes('Faturamento no período'));assert.ok(!ordinaryHtml.includes('2520'));checks+=4;
+const entrepreneurHtml=renderToStaticMarkup(React.createElement(TeacherDashboard,{data:buildTeacherDashboard(fixture,now,{preview:true})}));
+assert.ok(entrepreneurHtml.includes('Faturamento no período'));assert.ok(entrepreneurHtml.includes('Líquido estimado'));assert.ok(entrepreneurHtml.includes('Registrar créditos'));checks+=3;
+console.log(`Teacher dashboard: ${checks} KPI, finance, timezone, loading and rendered-view checks passed.`);

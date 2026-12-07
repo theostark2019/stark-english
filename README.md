@@ -11,6 +11,10 @@ The `feature/gestao-navegavel` branch opens at `/gestao`: a Portuguese managemen
 
 The post-login `/dashboard` aggregates every enrolled course, upcoming work, teacher-review status and current learning KPIs. The management student preview uses the same full-screen dashboard component with explicitly fictional data. Dashboard shortcuts open a streaming library for enrolled courses and a discovery catalog for other courses; preview links keep the selected fictional student and their local access state. See [the student dashboard guide](docs/STUDENT_DASHBOARD.md).
 
+## Teacher workspace
+
+`/teacher` is the personal teacher dashboard: own students, teaching and review KPIs, corrections, messages, overdue activities, class balances and trials. The previous supervision view remains at `/teacher/supervision`. The separately enabled Professor Empreendedor profile shows only the teacher’s own business, with manual receipts/expenses, liquidity and explicit forecasts. Preview both profiles at `/gestao/professor`. See [formulas, access rules and acceptance steps](docs/teacher-dashboard.md).
+
 ## Development
 
 The implementation lives on the `feature/reusable-lesson-submissions` branch until it is reviewed.

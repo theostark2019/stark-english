@@ -19,7 +19,7 @@ function Activity({activity, now}: {activity: DashboardActivity; now: string}) {
 }
 
 /** One dashboard view, with live student data or clearly marked fictional preview data. */
-export function StudentDashboard({data, toolbar, fileHref = '/learning', libraryLinks = dashboardLibraryLinks}: {data: StudentDashboardData; toolbar?: React.ReactNode; fileHref?: string; libraryLinks?: {mine: string; explore: string}}) {
+export function StudentDashboard({data, toolbar, teacherAccess=false, fileHref = '/learning', libraryLinks = dashboardLibraryLinks}: {data: StudentDashboardData; toolbar?: React.ReactNode; teacherAccess?: boolean; fileHref?: string; libraryLinks?: {mine: string; explore: string}}) {
   const router = useRouter();
   const [courseFilter, setCourseFilter] = useState('');
   const [visible, setVisible] = useState(6);
@@ -30,7 +30,7 @@ export function StudentDashboard({data, toolbar, fileHref = '/learning', library
   const list = data.activities.filter(a => !courseFilter || a.courseId === courseFilter);
   return <div className={`sd-dashboard${data.preview ? ' sd-preview' : ''}`} lang="pt-BR">
     {data.preview && <div className="sd-preview-note"><span aria-hidden="true">◇</span><span><strong>Dashboard do aluno · demonstração</strong> Cursos liberados nesta simulação. Atividades e KPIs ilustrativos não são registros de alunos reais.</span></div>}
-    <header className="sd-heading"><div><p className="sd-eyebrow">STARK LEARNING · SEU DASHBOARD</p><h1>Olá, {data.name.split(' ')[0]}<span>.</span></h1><p>Seus cursos, seus próximos passos e o progresso da sua jornada.</p></div><div className="sd-heading-tools">{toolbar || <><Link href={fileHref} className="sd-secondary">Minha ficha</Link><button type="button" className="sd-refresh" onClick={() => router.refresh()} aria-label="Atualizar cursos, atividades e indicadores">↻ Atualizar</button></>}</div></header>
+    <header className="sd-heading"><div><p className="sd-eyebrow">STARK LEARNING · SEU DASHBOARD</p><h1>Olá, {data.name.split(' ')[0]}<span>.</span></h1><p>Seus cursos, seus próximos passos e o progresso da sua jornada.</p></div><div className={teacherAccess?"sd-heading-tools sd-heading-teacher":"sd-heading-tools"}>{teacherAccess&&<Link href="/teacher" className="sd-secondary">Painel do professor</Link>}{toolbar || <><Link href={fileHref} className="sd-secondary">Minha ficha</Link><button type="button" className="sd-refresh" onClick={() => router.refresh()} aria-label="Atualizar cursos, atividades e indicadores">↻ Atualizar</button></>}</div></header>
     <nav className="sd-library-access" aria-label="Acesso à biblioteca de cursos e aulas"><Link href={libraryLinks.mine}><span aria-hidden="true">▷</span><span><strong>Minha biblioteca</strong><small>Abra as séries e aulas dos cursos que você já contratou.</small></span><b aria-hidden="true">↗</b></Link><Link href={libraryLinks.explore}><span aria-hidden="true">✦</span><span><strong>Explorar catálogo</strong><small>Conheça outros cursos e veja como solicitar sua matrícula.</small></span><b aria-hidden="true">↗</b></Link></nav>
     {data.unavailable.length > 0 && <div className="sd-notice" role="status"><strong>Alguns dados não puderam ser atualizados.</strong><span>{data.unavailable.join(' · ')}. Os indicadores afetados ficam indisponíveis. Tente atualizar o dashboard.</span></div>}
     <section className="sd-kpis" aria-label="Indicadores atuais de aprendizagem">

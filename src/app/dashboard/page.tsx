@@ -8,8 +8,8 @@ import {StudentDashboard} from '@/components/StudentDashboard';
 export default async function StudentHome() {
   const {sb, user} = await requireUser();
   try {
-    const data = await getStudentDashboard(sb, user.id);
-    return <div className="sd-page"><StudentDashboard data={data}/></div>;
+    const [data,teacher,staff] = await Promise.all([getStudentDashboard(sb,user.id),sb.from('teacher_profiles').select('active').eq('user_id',user.id).maybeSingle(),sb.from('staff_profiles').select('active').eq('user_id',user.id).maybeSingle()]);
+    return <div className="sd-page"><StudentDashboard data={data} teacherAccess={Boolean(teacher.data?.active&&staff.data?.active)}/></div>;
   } catch {
     return <div className="sd-page"><section className="sd-dashboard sd-activities-panel"><div className="sd-empty"><h1>Seu dashboard está temporariamente indisponível.</h1><p role="alert">Não foi possível carregar todos os seus cursos. Tente atualizar a página.</p><Link className="sd-primary" href="/dashboard">Tentar novamente</Link></div></section></div>;
   }

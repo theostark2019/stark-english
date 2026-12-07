@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test:management": "node scripts/test-management-preview.mjs"
+    "test:management": "node scripts/test-management-preview.mjs",
+    "test:catalog": "node scripts/test-existing-catalog.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.6.1",

@@ -1,4 +1,6 @@
-/** Browser-only, fictional workspace. Never use this model as an authorization layer. */
+/** Browser-local test people and payments, crossed with the existing learning catalog. */
+import type {CatalogCourseSource, CatalogLessonSource} from './catalog-types';
+import {integrateExistingCatalog} from './existing-learning-catalog';
 export const PROGRAMS = ['Stark English', 'AgroEnglish', 'Business English', 'Med-English'] as const;
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 export const SALES_STAGES = ['Novo lead', 'Contato feito', 'Qualificado', 'Diagnóstico / aula teste', 'Proposta enviada', 'Negociação', 'Matrícula pendente', 'Ganho', 'Perdido', 'Nutrição'] as const;
@@ -9,15 +11,15 @@ export type DemoRole = typeof DEMO_ROLES[number];
 export type SalesStage = typeof SALES_STAGES[number];
 export type Visibility = typeof VISIBILITIES[number];
 export type Person = { id: string; name: string; email: string; phone: string; level: string; program: string; goal: string; isStudent: boolean };
-export type CourseLesson = { id: string; title: string; minutes: number; kind: 'Texto' | 'Vídeo' | 'Atividade' | 'Encontro ao vivo'; content: string; videoUrl: string };
-export type CourseModule = { id: string; title: string; lessons: CourseLesson[] };
-export type ManagedCourse = { id: string; title: string; program: string; level: string; description: string; status: 'Rascunho' | 'Publicado'; modules: CourseModule[] };
+export type CourseLesson = { id: string; title: string; minutes: number; kind: 'Texto' | 'Vídeo' | 'Atividade' | 'Encontro ao vivo'; content: string; videoUrl: string; source?: CatalogLessonSource };
+export type CourseModule = { id: string; title: string; lessons: CourseLesson[]; sourceKey?: string };
+export type ManagedCourse = { id: string; title: string; program: string; level: string; description: string; status: 'Rascunho' | 'Publicado'; modules: CourseModule[]; source?: CatalogCourseSource; locallyEdited?: boolean };
 export type Offer = { id: string; title: string; type: typeof OFFER_TYPES[number]; courseIds: string[]; priceCents: number; accessDays: number; graceDays: number; hours: number; visibilities: Visibility[] };
 export type Lead = { id: string; personId: string; stage: SalesStage; offerId: string; source: string; owner: string; nextAction: string; nextDate: string; lossReason: string; enrollmentId?: string };
 export type Enrollment = { id: string; personId: string; offerId: string; status: 'Pendente' | 'Ativa' | 'Em regularização' | 'Suspensa'; paymentStatus: 'Pendente' | 'Em análise' | 'Confirmado' | 'Rejeitado'; grantedBy: 'Pagamento' | 'Principal' | ''; receipt: boolean; createdAt: string };
 export type AuditEvent = { id: string; at: string; actor: DemoRole; text: string };
 export type WaitingGroup = { id: string; title: string; program: string; level: string; schedule: string; minimum: number; personIds: string[] };
-export type Workspace = { version: 1; people: Person[]; courses: ManagedCourse[]; offers: Offer[]; leads: Lead[]; enrollments: Enrollment[]; events: AuditEvent[]; waitingGroups: WaitingGroup[] };
+export type Workspace = { version: 1; people: Person[]; courses: ManagedCourse[]; offers: Offer[]; leads: Lead[]; enrollments: Enrollment[]; events: AuditEvent[]; waitingGroups: WaitingGroup[]; catalogRevision?: string };
 
 export const canConfirmPayment = (role: DemoRole) => role === 'Principal' || role === 'Administrativo';
 export const canEditCourses = (role: DemoRole) => role === 'Principal' || role === 'Professor';
@@ -90,13 +92,13 @@ export function initialWorkspace(): Workspace {
     { id: 'lead-laura', personId: 'laura', stage: 'Contato feito', offerId: 'o-stark', source: 'WhatsApp', owner: 'Equipe comercial', nextAction: 'Confirmar disponibilidade à noite', nextDate: '2026-12-09', lossReason: '' },
     { id: 'lead-gabriel', personId: 'gabriel', stage: 'Diagnóstico / aula teste', offerId: 'o-agro', source: 'Evento', owner: 'Theo', nextAction: 'Devolver o diagnóstico', nextDate: '2026-12-10', lossReason: '' },
   ];
-  return { version: 1, people, courses, offers, enrollments, leads,
+  return integrateExistingCatalog({ version: 1, people, courses, offers, enrollments, leads,
     events: [{ id: 'event-demo', at: '2026-12-06T14:00:00Z', actor: 'Principal', text: 'Acesso de exemplo de Rafael liberado pelo Principal. Motivo: demonstração de liberação antes da confirmação.' }],
     waitingGroups: [
       { id: 'wg-stark', title: 'Conversação · noite', program: 'Stark English', level: 'A2', schedule: 'Terças e quintas · 19h', minimum: 3, personIds: ['laura', 'beatriz', 'marina'] },
       { id: 'wg-agro', title: 'AgroEnglish · novas conexões', program: 'AgroEnglish', level: 'A2', schedule: 'Quartas · 18h30', minimum: 4, personIds: ['juliana', 'gabriel'] },
     ],
-  };
+  });
 }
 
 export type Command =
@@ -190,11 +192,11 @@ export function applyCommand(input: Workspace, role: DemoRole, command: Command,
     case 'course.create':
     case 'course.update': {
       ensure(command.course.title.trim().length >= 3, 'Dê um nome ao curso.');
-      ensure(PROGRAMS.some(p => p === command.course.program) && LEVELS.some(l => l === command.course.level), 'Escolha o programa e o nível.');
+      ensure(PROGRAMS.some(p => p === command.course.program) && /^[ABC][12](?:\+|[–-][ABC][12])?$/.test(command.course.level), 'Escolha o programa e o nível.');
       ensure(['Rascunho', 'Publicado'].includes(command.course.status), 'Status inválido.');
       if (command.course.status === 'Publicado') ensure(command.type === 'course.update' && courseById(command.courseId).modules.some(m => m.lessons.length), 'Adicione pelo menos uma aula antes de publicar.');
       if (command.type === 'course.create') state.courses.unshift({ ...command.course, id, modules: [] });
-      else Object.assign(courseById(command.courseId), command.course);
+      else {const target = courseById(command.courseId); Object.assign(target, command.course); if(target.source)target.locallyEdited = true;}
       event(`Curso ${command.course.title} ${command.type === 'course.create' ? 'cadastrado' : 'atualizado'}.`); break;
     }
     case 'module.create': {

@@ -1,13 +1,13 @@
 # Painel de gestão navegável — Stark Learning
 
-Este protótipo responde à revisão de 7 de dezembro de 2026: o ponto de entrada agora é o painel de gestão, com Alunos, CRM e Cursos visíveis. O catálogo anterior de aulas continua em `/courses`.
+Este protótipo responde à revisão de 7 de dezembro de 2026: o ponto de entrada é o painel de gestão, com Alunos, CRM e Cursos visíveis. O catálogo foi cruzado com os registros atuais do Supabase e com os conteúdos nativos do repositório. Os programas reúnem 236 aulas e revisões, 33 publicadas. Veja [o cruzamento do acervo](CATALOG_CROSSWALK.md). O catálogo de aulas continua em `/courses`.
 
 ## O que é possível testar
 
 - `/gestao`: visão geral e atalhos para os três fluxos principais.
 - `/gestao/alunos`: seis alunos fictícios, busca, filtros, cadastro e ficha individual.
 - `/gestao/crm`: leads fictícios, etapas do funil, próxima ação, motivo de perda obrigatório, conversão para matrícula e visão da lista de espera de turmas.
-- `/gestao/cursos`: cadastro de cursos, edição das informações, criação de módulos e aulas de texto, vídeo, atividade ou encontro. A publicação de um curso exige pelo menos uma aula.
+- `/gestao/cursos`: 33 coleções e séries identificadas, além do programa Business English ainda sem aulas, com busca por curso, título e código de aula; cadastro e edição local, módulos e aulas de texto, vídeo, atividade ou encontro. A publicação de um curso exige pelo menos uma aula.
 - `/gestao/ofertas`: cursos e horas incluídos, preço, duração de acesso, carência e quatro visibilidades combináveis. São configurações da demonstração; não existem vitrine comercial nem links privados operacionais nesse protótipo.
 - `/gestao/matriculas`: matrícula pendente, simulação de comprovante, confirmação manual e liberação pelo Principal com motivo.
 - `/gestao/financeiro`: valores fictícios para o Principal; conferência sem totais para o Administrativo; histórico local das ações.
@@ -28,13 +28,13 @@ Este protótipo responde à revisão de 7 de dezembro de 2026: o ponto de entrad
 
 ## Dados e limites
 
-Todos os nomes, contatos, preços e vínculos do painel são exemplos. As alterações são persistidas em `localStorage`, por navegador e por origem. Não há sincronização entre computadores; mudar para outra URL de preview cria outro ambiente local. Os registros do painel não são importados do Notion nem do Supabase, e o painel não grava nos sistemas operacionais.
+Nomes de pessoas, contatos, preços e vínculos comerciais são exemplos. Os títulos, códigos e estágios dos cursos e aulas foram conferidos no acervo existente em 7 de dezembro de 2026. As alterações são persistidas em `localStorage`, por navegador e por origem. Não há sincronização entre computadores; mudar para outra URL de preview cria outro ambiente local. O catálogo contém uma captura dos metadados do Supabase, cruzada com as aulas SVO e AgroEnglish já presentes no código. Pessoas e registros comerciais não são importados do Notion ou do Supabase. As edições deste painel são rascunhos locais e não gravam nos sistemas operacionais.
 
 O seletor de perfis é uma simulação visual e funcional dos fluxos, não autenticação nem autorização de produção. Os dados fictícios estão no cliente. Os controles reais de RLS e permissões da plataforma anterior não foram alterados por esta entrega.
 
 O motivo, o autor e a data das ações ficam em um histórico local editável pelo proprietário do navegador; não é uma trilha de auditoria inviolável. Comprovantes são simulados, sem upload de documentos ou confirmação bancária. Não há checkout, cobrança real, envio de e-mail ou WhatsApp.
 
-Os campos de prazo, carência e horas são demonstrativos; expiração automática, suspensão por inadimplência e consumo de créditos não foram implementados neste protótipo. A lista de espera é um exemplo de visualização: não envia convites nem cria turmas operacionais. Conteúdos de exemplo e aulas escritas no editor são exibidos como texto seguro; vídeos aceitam somente links HTTPS e abrem em aba separada.
+Os campos de prazo, carência e horas são demonstrativos; expiração automática, suspensão por inadimplência e consumo de créditos não foram implementados neste protótipo. A lista de espera é um exemplo de visualização: não envia convites nem cria turmas operacionais. Conteúdos nativos do acervo e aulas escritas no editor são exibidos como texto seguro; as aulas importadas têm código, status de publicação e link para a versão original. A visão do aluno de exemplo filtra as unidades do acervo para mostrar somente as publicadas; vídeos aceitam somente links HTTPS e abrem em aba separada.
 
 ## Verificação
 
@@ -42,6 +42,7 @@ Os campos de prazo, carência e horas são demonstrativos; expiração automáti
 npm ci --ignore-scripts
 npm run typecheck
 npm run test:management
+npm run test:catalog
 node scripts/test-stark02-content.mjs
 npm run build
 ```

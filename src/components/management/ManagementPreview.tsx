@@ -328,7 +328,7 @@ function StudentPortal({id, libraryMode}: {id?: string; libraryMode?: LibraryVie
   const person = students.find(p => p.id === id) || students[0];
   if (!person) return <Empty title="Cadastre o primeiro aluno" text="Depois de matricular uma pessoa, confira aqui seu dashboard."/>;
   const links = previewLibraryLinks(person.id);
-  const selector = <label className="sd-account-select"><span>Visualizar aluno de exemplo</span><select aria-label="Visualizar aluno de exemplo" value={person.id} onChange={e => {const next=previewLibraryLinks(e.target.value);router.push(libraryMode ? next[libraryMode] : next.dashboard);}}>{students.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></label>;
+  const selector = <><label className="sd-account-select"><span>Visualizar aluno de exemplo</span><select aria-label="Visualizar aluno de exemplo" value={person.id} onChange={e => {const next=previewLibraryLinks(e.target.value);router.push(libraryMode ? next[libraryMode] : next.dashboard);}}>{students.map(p => <option value={p.id} key={p.id}>{p.name}</option>)}</select></label><Link className="sd-secondary" href="/gestao/primeiro-acesso">Primeiro acesso · sem matrícula</Link></>;
   if (libraryMode) {
     const library = previewLibraryItems(data, person);
     return <StreamingLibrary key={`${person.id}-${libraryMode}`} items={library.explore} ownedItems={library.mine} signedIn preview view={libraryMode} links={links} toolbar={selector}/>;

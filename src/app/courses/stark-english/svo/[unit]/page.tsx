@@ -8,8 +8,8 @@ import {SvoCourseReview} from '@/components/SvoCourseReview';
 export default async function SvoUnit({params}:{params:Promise<{unit:string}>}){
  const {unit}=await params;
  if(!SVO_LESSONS[unit]&&!SVO_REVIEWS[unit])notFound();
- const {sb,user}=await requireCourseContent('stark-english');
- if(user){
+ const {sb,user,access}=await requireCourseContent('stark-english');
+ if(user&&!access.staff){
   const {data:episode}=await sb.from('episodes').select('id,status').eq('code',unit).maybeSingle();
   if(episode?.status==='published'){
    const {data:assignment}=await sb.from('lesson_assignments').select('id')

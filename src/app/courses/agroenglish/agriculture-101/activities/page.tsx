@@ -3,8 +3,8 @@ import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {requireCourseContent} from '@/lib/learning-access';
 export default async function Agro101ActivitiesPreview(){
- const {sb,user}=await requireCourseContent('agroenglish');
- if(user){
+ const {sb,user,access}=await requireCourseContent('agroenglish');
+ if(user&&!access.staff){
   const {data:episode}=await sb.from('episodes').select('id').eq('code','AGRO-A1-01').maybeSingle();
   if(episode){
    const {data:assignment}=await sb.from('lesson_assignments').select('id')

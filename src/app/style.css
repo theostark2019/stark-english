@@ -1100,6 +1100,16 @@ body:has(.svo-player)>main{max-width:none;margin:0;padding:0;min-height:100vh}
  border:1px solid #375269;border-radius:18px;position:relative;overflow:hidden;
  background:linear-gradient(111deg,#132c42 7%,#1a293a 50%,#503a40 100%);
  margin:20px 0 16px}
+.course-public-introduction .scd-feature{min-height:320px}
+.course-public-introduction .scd-feature h1{font-size:clamp(2.4rem,5vw,4.5rem)}
+.course-public-content{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(240px,1fr);gap:18px;margin:20px 0}
+.course-public-content h2{color:#f0f8fc;font-size:1.2rem;margin:0 0 16px}
+.course-public-content p,.course-public-content li{color:#c2d7e1;line-height:1.75;font-size:.92rem}
+.course-public-content ul{padding-left:22px;margin-bottom:24px}
+.course-public-content a:not(.portal-choice-primary){color:var(--sc-accent)!important}
+.course-public-introduction .portal-choice-primary{color:#08222b!important}
+.course-public-access .stream-course-choose{margin-top:22px}
+@media(max-width:760px){.course-public-content{grid-template-columns:1fr}}
 .scd-feature-ambient{position:absolute;inset:0;pointer-events:none;z-index:0;
  background:
  radial-gradient(ellipse at 84% 45%,#d5a36d65,transparent 38%),

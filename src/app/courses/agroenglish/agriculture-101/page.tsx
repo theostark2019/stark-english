@@ -16,14 +16,14 @@ const steps=[
 ];
 export const dynamic='force-dynamic';
 export default async function Agro101Hub(){
- const {sb}=await requireCourseContent('agroenglish');
+ const {sb,access}=await requireCourseContent('agroenglish');
  const [{data:{user}},mediaData,{data:episode}]=await Promise.all([
   sb.auth.getUser(),agroMediaManifest(sb),
   sb.from('episodes').select('id,code,title,level,minutes,status').eq('code','AGRO-A1-01').maybeSingle()
  ]);
  const media=mediaData;
  let assignmentId:string|null=null,status:string|null=null;
- if(user&&episode){
+ if(user&&episode&&!access.staff){
   const {data:assignment}=await sb.from('lesson_assignments').select('id')
    .eq('student_id',user.id).eq('episode_id',episode.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
   if(assignment){

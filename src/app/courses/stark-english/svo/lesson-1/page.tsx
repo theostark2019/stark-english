@@ -5,9 +5,9 @@ import {SVO_L01} from '@/lib/svo-lesson-data';
 import {SvoLessonOne} from '@/components/SvoLessonOne';
 
 export default async function SvoFirstLesson(){
- const {sb,user}=await requireCourseContent('stark-english');
+ const {sb,user,access}=await requireCourseContent('stark-english');
  // Students with an actual teacher assignment always use the persistent workspace.
- if(user){
+ if(user&&!access.staff){
   const {data:ep}=await sb.from('episodes').select('id').eq('code','SVO-L01').maybeSingle();
   if(ep){
    const {data:assigned}=await sb.from('lesson_assignments')

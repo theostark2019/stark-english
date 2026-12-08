@@ -13,7 +13,7 @@ export default async function StarkCollection({params}:{
  const canRead=canReadCourse(access,'stark-english');
  const [{data:detail,error},{data:progressData},{data:sourceData},{data:catalogData}]=await Promise.all([
   sb.rpc('stark_english_collection',{p_slug:collection}),
-  sb.rpc('stark_collection_progress',{p_slug:collection}),
+  access.staff?Promise.resolve({data:null}):sb.rpc('stark_collection_progress',{p_slug:collection}),
   canRead?sb.rpc('stark_english_collection_sources',{p_slug:collection}):Promise.resolve({data:[]}),
   sb.rpc('course_catalog',{p_course_slug:'stark-english'})
  ]);
@@ -21,7 +21,7 @@ export default async function StarkCollection({params}:{
  const c=detail as StarkCollectionDetail;
  if(!c.slug||c.slug!==collection||!c.kind)notFound();
  const progress=(progressData||{
-  signedIn:false,enrolled:false,totalUnits:(c.units||[]).length,
+  signedIn:access.signedIn,enrolled:false,totalUnits:(c.units||[]).length,
   assignedUnits:0,completedUnits:0,expectedMinutes:0,earnedMinutes:0,units:[],skills:[]
  }) as CollectionProgress;
  const episodeIds=Object.fromEntries((catalogData||[]).filter((e:{episode_status:string})=>access.staff||e.episode_status==='published')

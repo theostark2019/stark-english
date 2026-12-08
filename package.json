@@ -14,7 +14,10 @@
     "test:teacher:security": "node scripts/test-teacher-security.mjs",
     "test:teacher:actions": "node scripts/test-teacher-actions.mjs",
     "test:access": "node scripts/test-course-access-security.mjs",
-    "test:content:delivery": "node scripts/test-course-content-delivery.mjs"
+    "test:content:delivery": "node scripts/test-course-content-delivery.mjs",
+    "test:authoring": "node scripts/test-authoring-contract.mjs",
+    "test:authoring:security": "node scripts/test-authoring-security.mjs",
+    "test:authoring:ui": "node scripts/test-authoring-ui.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.6.1",

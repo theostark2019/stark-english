@@ -23,7 +23,7 @@ export function loadProjectModule(entry, externals = {}) {
       if (specifier.startsWith('.')) return load(path.resolve(path.dirname(filename), specifier));
       throw new Error(`Unexpected external import: ${specifier}`);
     };
-    vm.runInNewContext(code, {module, exports: module.exports, require: requireSource, Intl, Date, URL}, {filename});
+    vm.runInNewContext(code, {module, exports: module.exports, require: requireSource, Intl, Date, URL, TextEncoder}, {filename});
     return module.exports;
   }
   return load(path.resolve(root, entry));

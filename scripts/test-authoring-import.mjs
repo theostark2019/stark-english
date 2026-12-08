@@ -1,0 +1,152 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {PGlite} from '@electric-sql/pglite';
+import {loadProjectModule} from './load-project-module.mjs';
+import {validBlockData,invalidBlockCases} from './fixtures/authoring-block-cases.mjs';
+process.on('uncaughtException',e=>{console.error(e.message,e.code||'',e.query?.slice(0,120)||'');process.exit(1);});
+const imp=loadProjectModule('src/lib/authoring-import.ts');
+const demoLib=loadProjectModule('src/lib/authoring-demo.ts');
+const demoImport=loadProjectModule('src/lib/authoring-import-demo.ts');
+const uuid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+let checks=0,n=1000;
+const eq=(a,b,label)=>{assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)),label);checks++;};
+const ok=(a,label)=>{assert.ok(a,label);checks++;};
+const clone=v=>JSON.parse(JSON.stringify(v));
+const [principal,author,other,monitor,inactive,student,program,program2,series,legacy]=[1,2,3,4,5,6,100,101,102,103].map(uuid);
+const sample=()=>{const b=imp.newImportExample('svo',program,()=>uuid(++n));for(const i of b.items)i.document.title+=' · '+n;return b;};
+const bundle=(...items)=>({format:imp.IMPORT_FORMAT,version:1,items});
+const initial=sample();
+const demoSeed=demoLib.authoringDemoSeed(),demoBundle=imp.newImportExample('applied',demoLib.DEMO_IDS.program,()=>uuid(++n));
+let localPlan=demoImport.demoImportPlan(demoSeed,demoBundle);
+eq(localPlan.counts.create,2,'Demo proposes a new course and applied lesson');
+const local=demoImport.applyDemoImport(demoSeed,demoBundle,localPlan,'2026-12-08T16:00:00Z');
+eq(Object.keys(local.store).length,Object.keys(demoSeed).length+2,'Demo creates two isolated canonical records');
+eq(demoLib.validDemoStore(local.store),true,'Imported demo data survives storage validation');
+eq(demoLib.demoRecord(local.store,'svo',undefined,demoBundle.items[0].id).kind,'course','Imported course opens in the same editor');
+eq(demoLib.demoRecord(local.store,'svo',undefined,demoBundle.items[1].id).kind,'lesson','Imported applied lesson opens by its actual ID');
+eq(demoImport.demoImportPlan(local.store,demoBundle).counts.unchanged,2,'Demo repeats use the same records');
+assert.throws(()=>demoImport.applyDemoImport(local.store,demoBundle,localPlan,'2026-12-08T16:01:00Z'));checks++;
+eq(Object.keys(demoSeed).length,3,'Demo does not mutate previous snapshots');
+const localUpdate=clone(demoBundle);for(const item of localUpdate.items){item.expectedRevision=1;item.document.description+=' Edited in chat.';}
+localPlan=demoImport.demoImportPlan(local.store,localUpdate);const localSaved=demoImport.applyDemoImport(local.store,localUpdate,localPlan,'2026-12-08T16:02:00Z');
+eq(demoLib.demoRecord(localSaved.store,'svo',1,demoBundle.items[1].id).document.description,demoBundle.items[1].document.description,'Demo update preserves the imported first version');
+eq(demoLib.validDemoStore({...demoSeed,[uuid(++n)]:[{revision:1,createdAt:'2026-12-08T16:00:00Z',document:'bad'}]}),false,'Malformed stored demo document is rejected without throwing');
+eq(imp.validateImportBundle(initial),[],'Course and lesson template is valid');
+eq(imp.parseImportText('\uFEFF'+JSON.stringify(initial)).errors,[],'BOM is accepted');
+eq(imp.parseImportText('```json\n'+JSON.stringify(initial)+'\n```').errors,[],'A single JSON fence from chat is accepted');
+for(const text of ['{}','null','[]','<script>hi</script>','Text before\n'+JSON.stringify(initial),'{"format":','x'.repeat(imp.IMPORT_MAX_BYTES+1)])ok(imp.parseImportText(text).errors.length,'Bad input is rejected');
+const bad=[];
+bad.push({...initial,version:2},{...initial,ownerId:principal},{...initial,items:[]},{...initial,items:Array(31).fill(initial.items[0])},{...initial,items:[initial.items[0],{...initial.items[0],id:initial.items[0].id.toUpperCase()}]});
+for(const patch of [{id:'bad'},{kind:'publish'},{expectedRevision:-1},{expectedRevision:1.5},{programId:'bad'},{ownerId:principal},{state:'published'}])bad.push(bundle({...initial.items[1],...patch}));
+bad.push(bundle({id:legacy,kind:'reference',document:{}}),bundle({id:legacy,kind:'reference',revision:0}));
+for(const invalid of bad)ok(imp.validateImportBundle(invalid).length,'Invalid envelopes fail before RPC');
+const db=await PGlite.create();
+await db.exec(`create role authenticated;create role anon;create schema auth;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ grant usage on schema auth to authenticated,anon;
+ create table profiles(id uuid primary key,full_name text,role text);
+ create table staff_profiles(user_id uuid primary key,hierarchy text,active boolean);
+ create table courses(id uuid primary key,slug text,title text);
+ create table series(id uuid primary key,course_id uuid);
+ create table episodes(id uuid primary key,series_id uuid,code text,title text,level text,status text,updated_at timestamptz,lesson_body text);
+ create table lesson_responses(id uuid,response text);
+ create table enrollments(student_id uuid,course_id uuid);
+ insert into profiles values('${principal}','Principal','admin'),('${author}','Author','teacher'),('${other}','Other','teacher'),('${monitor}','Monitor','student'),('${inactive}','Inactive','teacher'),('${student}','Student','student');
+ insert into staff_profiles values('${principal}','Principal',true),('${author}','Teacher',true),('${other}','Instructor',true),('${monitor}','Monitor',true),('${inactive}','Coordinator',false);
+ insert into courses values('${program}','agroenglish','AgroEnglish'),('${program2}','stark-english','Stark English');
+ insert into series values('${series}','${program}');
+ insert into episodes values('${legacy}','${series}','SVO-L01','Existing lesson','A1','published',now(),'ORIGINAL PROTECTED BODY');
+ insert into lesson_responses values('${uuid(90)}','PRIVATE STUDENT ANSWER');
+ insert into enrollments values('${student}','${program}');`);
+for(const suffix of ['authoring_foundation.sql','authoring_block_editor.sql','authoring_validated_import.sql']){
+ const file=fs.readdirSync('supabase/migrations').find(f=>f.endsWith('_'+suffix));assert.ok(file,suffix);await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8'));
+}
+async function as(user,sql,params=[]){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user||'']);await db.exec('set role '+(user?'authenticated':'anon'));return (await db.query(sql,params)).rows;}
+const value=async(user,sql,params=[])=>Object.values((await as(user,sql,params))[0])[0];
+const preview=(b,user=principal)=>value(user,"select public.authoring_import('preview',$1::jsonb)",[JSON.stringify(b)]);
+const commit=(b,plan,user=principal)=>value(user,"select public.authoring_import('commit',$1::jsonb,$2)",[JSON.stringify(b),plan.token]);
+const command=(user,action,payload)=>value(user,'select public.authoring_command($1,$2::jsonb)',[action,JSON.stringify(payload)]);
+const denied=async(fn,code)=>{await assert.rejects(fn,e=>!code||e.code===code);checks++;};
+const counts=async()=>{await db.exec('reset role');return (await db.query('select (select count(*)::int from authoring_items) items,(select count(*)::int from authoring_revisions) revisions,(select count(*)::int from authoring_audit) audit')).rows[0];};
+const before=(await db.query('select (select jsonb_agg(to_jsonb(e)) from episodes e) episodes,(select jsonb_agg(to_jsonb(r)) from lesson_responses r) responses,(select jsonb_agg(to_jsonb(e)) from enrollments e) enrollments')).rows;
+for(const invalid of bad)await denied(()=>preview(invalid),'22023');
+for(const user of [null,student,inactive,monitor])await denied(()=>preview(initial,user),'42501');
+for(const user of [author,other])await command(principal,'access',{staffId:user,canAuthor:true,canReview:false,canPublish:false});
+let plan=await preview(initial,author);
+eq(plan.valid,true,'Forward course references to a new lesson are accepted');eq(plan.counts.create,2,'Preview shows both new records');
+eq((await counts()).items,0,'Preview writes no items');eq((await counts()).revisions,0,'Preview writes no revisions');
+await denied(()=>commit(initial,{token:null},author),'22023');await denied(()=>commit(initial,{token:'0'.repeat(32)},author),'40001');
+await commit(initial,plan,author);let c=await counts();eq(c.items,2,'Course and lesson commit together');eq(c.revisions,2,'Both immutable version-1 records are created');
+plan=await preview(initial,author);eq(plan.counts.unchanged,2,'Reimporting the same file is a no-op');await commit(initial,plan,author);eq(await counts(),c,'A repeated import creates no revisions or audit entries');
+const reordered=JSON.parse(imp.stableJson(initial));eq((await preview(reordered,author)).counts.unchanged,2,'JSON key order does not change identity or content');
+const exportedRecord=await value(author,'select public.authoring_document($1)',[initial.items[1].id]);eq(imp.exportAuthoringRecord(exportedRecord).items[0].expectedRevision,1,'Export preserves canonical identity and expected revision');
+assert.throws(()=>imp.exportAuthoringRecord({...exportedRecord,revision:0}));checks++;
+const update=clone(initial);for(const item of update.items){item.expectedRevision=1;item.document.description+=' Revised.';}
+plan=await preview(update,author);eq(plan.counts.update,2,'Changes produce new versions of the same IDs');
+const crossActor=await preview(update,principal);await denied(()=>commit(update,crossActor,author),'40001');
+await commit(update,plan,author);eq((await counts()).items,2,'Updating does not copy the canonical items');eq((await counts()).revisions,4,'Updating preserves two old versions');
+plan=await preview(initial,author);ok(!plan.valid&&plan.rows.every(r=>r.issues.includes('version_conflict')),'An old file cannot overwrite a newer revision');
+plan=await preview(update,other);ok(!plan.valid&&plan.rows.every(r=>r.issues.includes('ownership')),'Another author cannot update or claim an identical document');
+eq((await preview(update,principal)).valid,true,'Principal can manage another author drafts');
+const refs=bundle({id:initial.items[1].id,kind:'reference',revision:1},{id:legacy,kind:'reference'});
+plan=await preview(refs,other);eq(plan.counts.reference,2,'Author can reuse another author lesson and the legacy original');
+eq(plan.rows[0].dependencies[0].revision,1,'Pinned historic reference resolves the chosen version');
+ok(!JSON.stringify(plan).includes('ORIGINAL PROTECTED BODY')&&!JSON.stringify(plan).includes('PRIVATE STUDENT ANSWER'),'Plans expose metadata only');
+c=await counts();await commit(refs,plan,other);eq(await counts(),c,'References alone do not copy or mutate content');
+eq((await preview(bundle({id:legacy,kind:'reference',revision:1}))).valid,false,'Legacy versions cannot be invented');
+const legacyCopy=sample();legacyCopy.items[1].id=legacy;legacyCopy.items[0].document.modules[0].lessons=[{id:legacy}];
+plan=await preview(legacyCopy);ok(plan.rows[1].issues.includes('legacy_identity'),'Legacy body cannot be imported over its canonical ID');
+const reused=imp.reuseImportReference(legacyCopy,legacy,plan.rows[1].matches[0]);eq(imp.validateImportBundle(reused),[],'Reusing original removes the duplicate body from the file');eq((await preview(reused)).valid,true,'The course can reference the original without copying it');
+const titleCopy=sample();titleCopy.items[1].document.title='  EXISTING   LESSON  ';plan=await preview(titleCopy);ok(plan.rows[1].issues.includes('duplicate_title'),'Matching title, level and program blocks a new duplicate identity');
+eq(plan.rows[1].matches[0].id,legacy,'The existing canonical identity is suggested');
+const corrected=imp.reuseImportReference(titleCopy,titleCopy.items[1].id,plan.rows[1].matches[0]);eq(corrected.items[0].document.modules[0].lessons,[{id:legacy}],'Reconciliation rewrites course references to the original ID');
+const sameBatch=sample();sameBatch.items.push({...clone(sameBatch.items[1]),id:uuid(++n)});ok((await preview(sameBatch)).rows.filter(r=>r.kind==='lesson').every(r=>r.issues.includes('duplicate_title')),'A new batch cannot create two identical titles under different IDs');
+const missing=sample();missing.items[0].document.modules[0].lessons[0].id=uuid(++n);ok(!(await preview(missing)).valid,'Unknown course references block the entire batch');
+const future=sample();future.items[0].document.modules[0].lessons[0].revision=1;eq((await preview(future)).valid,true,'A new lesson may be pinned to its predicted first version');
+future.items[0].document.modules[0].lessons[0].revision=2;ok(!(await preview(future)).valid,'A nonexistent predicted version is rejected');
+for(const [type,data] of Object.entries(validBlockData)){
+ const b=sample();b.items[1].document.blocks=[{id:uuid(++n),type,title:'Exercise',instructions:'',data}];eq((await preview(b)).valid,true,type+' validates in the real import RPC');
+}
+for(const [name,type,data] of invalidBlockCases){
+ const b=sample();b.items[1].document.blocks=[{id:uuid(++n),type,title:'Exercise',instructions:'',data}];ok(!(await preview(b)).valid,name+' blocks import');
+}
+const unknownProgram=sample();unknownProgram.items[1].programId=uuid(999);ok(!(await preview(unknownProgram)).valid,'Unknown program is blocked');
+const tooLarge=sample();tooLarge.items[1].document.description='x'.repeat(imp.IMPORT_MAX_BYTES);await denied(()=>preview(tooLarge),'22023');
+const duplicates=sample();duplicates.items[0].document.modules[0].lessons.push({...duplicates.items[0].document.modules[0].lessons[0]});ok(!(await preview(duplicates)).valid,'Duplicate references are checked in the database too');
+const courseRef=sample();courseRef.items[0].document.modules[0].lessons[0].id=courseRef.items[0].id;ok(!(await preview(courseRef)).valid,'A course cannot stand in for a lesson reference');
+const newExpected=sample();newExpected.items[1].expectedRevision=9;ok((await preview(newExpected)).rows[1].issues.includes('missing_identity'),'An update cannot silently create a missing target');
+const wrongProgram=clone(update);wrongProgram.items[1].programId=program2;ok((await preview(wrongProgram,author)).rows[1].issues.includes('identity_mismatch'),'An import cannot move an existing identity to another program');
+await db.exec('reset role');await db.query("update authoring_items set state='published' where id=$1",[initial.items[1].id]);
+ok((await preview(update,principal)).rows[1].issues.includes('not_draft'),'Published content cannot be changed through import');
+eq((await preview(bundle({id:initial.items[1].id,kind:'reference'}),other)).valid,true,'Published lessons remain reusable by reference');
+await db.exec('reset role');await db.query("update authoring_items set state='draft' where id=$1",[initial.items[1].id]);
+for(const [index,level] of ['Coordinator','Leader','Teacher','Instructor','Monitor'].entries()){
+ const user=uuid(200+index);await db.exec('reset role');await db.query('insert into profiles values($1,$2,$3)',[user,level,'student']);await db.query('insert into staff_profiles values($1,$2,true)',[user,level]);
+ await command(principal,'access',{staffId:user,canAuthor:true,canReview:false,canPublish:false});eq((await preview(sample(),user)).valid,true,level+' can import with explicit author capacity');
+}
+const stale=clone(update);for(const item of stale.items){item.expectedRevision=2;item.document.description+=' Again.';}
+plan=await preview(stale,author);await command(author,'save',{id:stale.items[1].id,expectedRevision:2,document:{...stale.items[1].document,description:'Concurrent edit'}});
+c=await counts();await denied(()=>commit(stale,plan,author),'40001');eq(await counts(),c,'A stale plan rolls back before any writes');
+const revoked=sample();plan=await preview(revoked,author);await command(principal,'access',{staffId:author,canAuthor:false,canReview:false,canPublish:false});await denied(()=>commit(revoked,plan,author),'42501');
+// Force a failure after the lesson write to verify transaction-wide rollback.
+const failing=sample();plan=await preview(failing);c=await counts();await db.exec('reset role');
+await db.exec(`create function reject_import_test_course() returns trigger language plpgsql as $$begin if new.kind='course' then raise exception 'Synthetic apply failure' using errcode='P0001';end if;return new;end$$;create trigger reject_import_test_course before insert on authoring_items for each row execute function reject_import_test_course();`);
+await denied(()=>commit(failing,plan),'P0001');eq(await counts(),c,'A failure after writing a lesson rolls back its item, revision and audit too');
+await db.exec('drop trigger reject_import_test_course on authoring_items;drop function reject_import_test_course()');
+const snapshot={programs:[{id:program,title:'AgroEnglish'}],records:[],legacy:[{id:legacy,title:'Existing lesson',source:'legacy',revision:null,level:'A1',state:'published',programTitle:'AgroEnglish',programId:program}]};
+const fresh=sample(),real=await preview(fresh),demo=imp.inspectImportSnapshot(fresh,snapshot);eq(real.counts,demo.counts,'Demo and real RPC agree on forward-reference creation');
+eq((await preview(titleCopy)).counts,imp.inspectImportSnapshot(titleCopy,snapshot).counts,'Demo and real RPC agree on legacy duplication');
+await db.exec('reset role');
+const after=(await db.query('select (select jsonb_agg(to_jsonb(e)) from episodes e) episodes,(select jsonb_agg(to_jsonb(r)) from lesson_responses r) responses,(select jsonb_agg(to_jsonb(e)) from enrollments e) enrollments')).rows;
+eq(after,before,'Original lesson, responses and enrollments remain unchanged');
+eq((await db.query("select p.prosecdef definer,has_function_privilege('anon',p.oid,'execute') anon from pg_proc p where p.oid='public.authoring_import(text,jsonb,text)'::regprocedure")).rows[0],{definer:false,anon:false},'Import RPC is invoker and unavailable to anonymous clients');
+for(const signature of ['authoring_private.assert_import_bundle(jsonb)','authoring_private.inspect_import(jsonb,boolean)'])eq((await db.query('select has_function_privilege(\'authenticated\',$1,\'execute\') allowed',[signature])).rows[0].allowed,false,'Validation helpers cannot be invoked directly by clients');
+let requestMode='ok',calls=[];
+const browser=loadProjectModule('src/lib/authoring-import-browser.ts',{'@/lib/supabase/browser':{browserClient:()=>({rpc:async(name,payload)=>{
+ calls.push({name,payload});if(requestMode==='denied')return {data:null,error:{code:'42501'}};
+ return {data:requestMode==='invalid'?{}:{...real,applied:payload.p_action==='commit'},error:null};
+}})}}).realImportGateway();
+await browser.preview(fresh);await browser.commit(fresh,real);eq(calls.map(c=>c.payload.p_action),['preview','commit'],'The browser separates analysis from mutation');
+eq(calls[0].payload.p_plan,null,'Preview does not carry an apply approval');eq(calls[1].payload.p_plan,real.token,'Apply sends the reviewed consistency marker');
+requestMode='denied';await denied(()=>browser.preview(fresh),'42501');requestMode='invalid';await denied(()=>browser.commit(fresh,real));
+await db.close();console.log(`Authoring import: ${checks} format, preview, atomicity, idempotency, reconciliation, history, permissions, revocation, concurrency and privacy checks passed.`);

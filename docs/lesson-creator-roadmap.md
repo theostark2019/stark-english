@@ -6,7 +6,7 @@ O usuário pediu frações administráveis, com entrega e verificação de cada 
 | --- | --- | --- |
 | 1 | Acervo real, identidade única, autoria, histórico imutável, permissões e cadastro de rascunhos | Concluída |
 | 2 | Editor por blocos com modelos SVO e aplicado, inspirado no AgroEnglish; organização de módulos por referências | Concluída |
-| 3 | Importação validada de cursos/aulas produzidos na conversa, com reaproveitamento de identidades | Pendente |
+| 3 | Importação validada de cursos/aulas produzidos na conversa, com reaproveitamento de identidades | Concluída |
 | 4 | Prévia no player do aluno, revisão, aprovação e publicação no catálogo, com vínculo às ofertas | Pendente |
 | 5 | Geração por IA de planejamento de curso e aulas, com revisão humana antes da publicação | Pendente |
 
@@ -33,4 +33,4 @@ Cada entrega registra arquivos alterados, testes, limitações e o próximo pass
 
 ## Próximo passo
 
-Etapa 2 entregue: aguardar o usuário responder “avance” antes da importação validada da etapa 3. O editor salva exercícios estruturados e módulos como novas versões de rascunhos. Reutilizar os validadores, o histórico e as identidades existentes; não recriar tabelas nem reimportar o acervo anterior. O roteiro de teste e as limitações estão em `docs/authoring-block-editor.md`.
+Etapa 3 entregue: aguardar o usuário responder “avance” antes da etapa 4: prévia no player do aluno, revisão, aprovação e publicação, com vínculos às ofertas e versões fixadas nas atribuições. A importação mantém tudo em rascunho e reutiliza os validadores, o histórico e as identidades existentes. Não recriar tabelas nem reimportar o acervo anterior. O formato, o roteiro de teste e as limitações estão em `docs/authoring-import.md`.

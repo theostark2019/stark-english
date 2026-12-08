@@ -1,8 +1,9 @@
-import {newAuthoringDocument,validateAuthoringDocument,type AuthoringDocument,type AuthoringRecord,type LessonDocument,type CourseDocument} from './authoring';
+import {isUuid,newAuthoringDocument,validateAuthoringDocument,type AuthoringDocument,type AuthoringRecord,type LessonDocument,type CourseDocument} from './authoring';
 import {cloneDocument,type LessonReferenceSummary} from './authoring-editor';
 export type AuthoringDemoView='svo'|'applied'|'course'|'readonly';
 export type DemoVersion={revision:number;document:AuthoringDocument;createdAt:string};
 export type DemoStore=Record<string,DemoVersion[]>;
+export const AUTHORING_DEMO_STORAGE_KEY='stark-authoring-editor-demo-v2';
 const id=(n:number)=>'00000000-0000-4000-9000-'+String(n).padStart(12,'0');
 export const DEMO_IDS={svo:id(1),applied:id(2),course:id(3),owner:id(10),program:id(20)};
 const initialTime='2026-12-08T12:00:00Z';
@@ -22,10 +23,15 @@ export function authoringDemoSeed():DemoStore{
  course.modules=[{id:id(500),title:'Primeiros contatos',description:'Módulo de demonstração do organizador.',lessons:[{id:DEMO_IDS.svo,revision:1}]}];
  return Object.fromEntries([[DEMO_IDS.svo,svo],[DEMO_IDS.applied,applied],[DEMO_IDS.course,course]].map(([key,document])=>[key,[{revision:1,document,createdAt:initialTime}]])) as DemoStore;
 }
-export function demoRecord(store:DemoStore,view:AuthoringDemoView,revision?:number):AuthoringRecord{
- const itemId=view==='readonly'?DEMO_IDS.svo:DEMO_IDS[view],versions=store[itemId],version=versions.find(v=>v.revision===revision)||versions[versions.length-1];
+export function validDemoStore(value:unknown):value is DemoStore{
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const entries=Object.entries(value);if(entries.length>64||![DEMO_IDS.svo,DEMO_IDS.applied,DEMO_IDS.course].every(id=>Object.hasOwn(value,id)))return false;
+ return entries.every(([id,versions])=>isUuid(id)&&Array.isArray(versions)&&versions.length>0&&versions.length<=20&&versions.every((v,i)=>v&&Number.isInteger(v.revision)&&v.revision>0&&v.revision<=999999&&(i===0||v.revision>versions[i-1].revision)&&!Number.isNaN(Date.parse(v.createdAt))&&v.document&&typeof v.document==='object'&&!Array.isArray(v.document)&&validateAuthoringDocument('modules' in v.document?'course':'lesson',v.document).length===0&&('modules' in v.document)===('modules' in versions[0].document)));
+}
+export function demoRecord(store:DemoStore,view:AuthoringDemoView,revision?:number,itemIdOverride?:string):AuthoringRecord{
+ const itemId=itemIdOverride||(view==='readonly'?DEMO_IDS.svo:DEMO_IDS[view]),versions=store[itemId],version=versions.find(v=>v.revision===revision)||versions[versions.length-1];
  const head=versions[versions.length-1];
- return {id:itemId,kind:view==='course'?'course':'lesson',programId:DEMO_IDS.program,ownerId:DEMO_IDS.owner,state:'draft',currentRevision:head.revision,revision:version.revision,
+ return {id:itemId,kind:'modules' in version.document?'course':'lesson',programId:DEMO_IDS.program,ownerId:DEMO_IDS.owner,state:'draft',currentRevision:head.revision,revision:version.revision,
   document:cloneDocument(version.document),createdAt:version.createdAt,createdBy:DEMO_IDS.owner,canEdit:view!=='readonly'&&version.revision===head.revision,
   history:[...versions].reverse().map(v=>({revision:v.revision,title:v.document.title,createdAt:v.createdAt,createdBy:DEMO_IDS.owner}))};
 }

@@ -16,9 +16,9 @@ export default async function AuthoringHome({searchParams}:{searchParams:Promise
  const href=(next:number)=>'/teacher/authoring?'+new URLSearchParams({kind,q:query,offset:String(next)});
  return <main className="au-page">
   <nav className="au-breadcrumb"><Link href="/teacher">← Painel do professor</Link><Link href="/teacher/supervision">Supervisão</Link><Link href="/courses">Catálogo de cursos ↗</Link></nav>
-  <header className="au-hero"><p className="au-eyebrow">STARK LEARNING · CRIADOR · ETAPA 2 DE 5</p><h1>Seu próximo curso começa aqui.</h1><p>Organize rascunhos, preserve a autoria e acompanhe cada versão do conteúdo.</p>
+  <header className="au-hero"><p className="au-eyebrow">STARK LEARNING · CRIADOR · ETAPA 3 DE 5</p><h1>Seu próximo curso começa aqui.</h1><p>Organize rascunhos, preserve a autoria e acompanhe cada versão do conteúdo.</p>
    <div className="au-pills"><span>Acervo único</span><span>Histórico de versões</span><span>{data.access.canAuthor?'Criação habilitada':'Consulta do acervo'}</span></div></header>
-  <section className="au-notice"><strong>Editor de exercícios e organização de módulos disponíveis.</strong><p>Prepare os blocos das aulas, configure gabaritos e rubricas e monte cursos usando referências do acervo. Importação, prévia no player, revisão, publicação e geração por IA serão entregues nas próximas etapas. Seus rascunhos ainda não aparecem para os alunos.</p></section>
+  <section className="au-notice"><strong>Editor e importação de cursos e aulas disponíveis.</strong><p>Prepare exercícios ou traga um JSON criado aqui, confira as alterações e reaproveite as aulas do acervo. Prévia no player, revisão, publicação e geração por IA serão entregues nas próximas etapas. Seus rascunhos ainda não aparecem para os alunos.</p>{data.access.canAuthor&&<Link href="/teacher/authoring/import">Importar cursos e aulas →</Link>}</section>
   {data.access.canAuthor?<section className="au-create-grid">
    <details className="au-card"><summary>Criar curso</summary><p>Defina o programa, o objetivo e o modelo do novo percurso.</p><AuthoringMetadataForm kind="course" programs={data.programs}/></details>
    <details className="au-card"><summary>Criar aula</summary><p>Comece com os blocos do SVO, do modelo aplicado ou com uma estrutura personalizada.</p><AuthoringMetadataForm kind="lesson" programs={data.programs}/></details>

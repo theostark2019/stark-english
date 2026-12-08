@@ -48,5 +48,5 @@ const {TeacherDashboard}=loadProjectModule('src/components/TeacherDashboard.tsx'
 const ordinaryHtml=renderToStaticMarkup(React.createElement(TeacherDashboard,{data:buildTeacherDashboard(regular,now,{preview:true})}));
 assert.ok(ordinaryHtml.includes('Precisa de correção'));assert.ok(ordinaryHtml.includes('Meus alunos'));assert.ok(!ordinaryHtml.includes('Faturamento no período'));assert.ok(!ordinaryHtml.includes('2520'));checks+=4;
 const entrepreneurHtml=renderToStaticMarkup(React.createElement(TeacherDashboard,{data:buildTeacherDashboard(fixture,now,{preview:true})}));
-assert.ok(entrepreneurHtml.includes('Faturamento no período'));assert.ok(entrepreneurHtml.includes('Líquido estimado'));assert.ok(entrepreneurHtml.includes('Registrar créditos'));checks+=3;
+assert.ok(entrepreneurHtml.includes('Faturamento no período'));assert.ok(entrepreneurHtml.includes('Líquido estimado'));assert.ok(entrepreneurHtml.includes('Registrar pacote de créditos'));checks+=3;
 console.log(`Teacher dashboard: ${checks} KPI, finance, timezone, loading and rendered-view checks passed.`);

@@ -11,7 +11,8 @@
     "test:catalog": "node scripts/test-existing-catalog.mjs",
     "test:dashboard": "node scripts/test-student-dashboard.mjs",
     "test:teacher": "node scripts/test-teacher-dashboard.mjs",
-    "test:teacher:security": "node scripts/test-teacher-security.mjs"
+    "test:teacher:security": "node scripts/test-teacher-security.mjs",
+    "test:teacher:actions": "node scripts/test-teacher-actions.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.6.1",

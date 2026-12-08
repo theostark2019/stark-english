@@ -82,6 +82,7 @@ A política financeira antiga, em outras telas, ainda contempla Coordinator em a
 npm ci
 npm run typecheck
 npm run test:teacher
+npm run test:teacher:actions
 npm run test:teacher:security
 npm run test:dashboard
 npm run test:catalog
@@ -94,7 +95,7 @@ O teste de segurança aplica a migração completa em PostgreSQL isolado em mem�
 ### Roteiro de aceitação
 
 1. Na demonstração, abrir Visão do professor pelo menu de gestão; conferir filas, KPIs, créditos e acertos separados.
-2. Alternar para Professor Empreendedor, conferir histórico/projeções, lançar receita/despesa fictícia e alterar premissas. Recarregar restaura os exemplos da sessão.
+2. Alternar para Professor Empreendedor, conferir histórico/projeções, lançar receita/despesa fictícia e alterar premissas. As alterações permanecem ao recarregar e trocar de perfil ou período durante a sessão do navegador; “Restaurar exemplos” abre confirmação e reinicia somente os dados fictícios.
 3. Na conta real Teacher, abrir `/teacher`; conferir somente vínculos e agenda pessoais. Abrir correção existente, assumir, registrar tempo ativo e salvar feedback.
 4. Na ficha do aluno, cancelar um encontro informando responsável e motivo; conferir a assiduidade. Um cancelamento solicitado pelo aluno não reduz o indicador do professor.
 5. Principal: abrir Perfis e autoria, habilitar Empreendedor para o titular e informar início do controle dos acertos. Reabrir o painel do titular, cadastrar saldos e lançamentos próprios.
@@ -107,3 +108,17 @@ A aceitação com duas contas reais e a inspeção visual no navegador autentica
 ## Resultado desta validação
 
 Em 7 de dezembro de 2026: 50 verificações de cálculos, carregamento e renderização; 34 verificações de segurança no PostgreSQL isolado; testes anteriores de aluno, catálogo e gestão aprovados; build otimizado concluído. Após aplicar a migração, a conferência no banco confirmou dez tabelas com RLS, sem acesso anônimo ou escrita direta, e quatro funções públicas invoker sem execução anônima. As três categorias de diagnóstico (segurança, desempenho e saúde) concluíram. Os alertas de segurança permaneceram iguais à linha de base; o contador de índices ainda sem uso passou de 38 para 56 após a criação dos novos índices. Nenhuma capacidade, mensagem ou entrada financeira foi inserida no banco compartilhado.
+
+## Conclusão da interface — 8 de dezembro de 2026
+
+- Quatro indicadores principais ficam visíveis antes das filas de trabalho; os demais indicadores permanecem detalhados abaixo.
+- Fichas de alunos e correções fictícias abrem em janelas próprias. A simulação de feedback finaliza a atividade ou solicita revisão e atualiza a fila e os indicadores, sem cadastrar aulas duplicadas ou tocar em respostas reais.
+- Formulários financeiros, experimentais, créditos e premissas abrem em diálogo nativo com foco, Escape e retorno à origem; só fecham após salvamento bem-sucedido. Campos obrigatórios dependem da situação, incluindo data do pagamento e matrícula de conversão.
+- Os novos registros usam um identificador estável durante cada tentativa de salvamento. Mensagens de validação são apresentadas em português junto ao formulário; os erros internos do banco não são expostos.
+- Busca por aluno, expansão de listas e filtros de lançamentos por competência, situação, tipo e texto. Lançamentos cancelados continuam consultáveis e são excluídos dos cálculos financeiros.
+- Gráficos de faturamento e líquido complementam as tabelas de seis meses realizados e três meses projetados. Valores ausentes não são desenhados como receita zero.
+- A demonstração preserva alterações em sessionStorage, compartilhadas entre os dois perfis fictícios. A restauração é explícita e confirmada. Não há escrita em registros reais na demonstração.
+- Falha de transporte no financeiro mantém o painel pedagógico disponível e identifica o financeiro como indisponível.
+- Novos testes de ações cobrem 44 casos de validação, pagamento, conversão, crédito, correção e persistência. Os 50 casos de indicadores/renderização e os 34 casos de segurança anteriores continuam aprovados.
+
+O painel autenticado continua usando as funções e políticas da migração existente. Esta conclusão da interface não aplica nova migração, não concede perfis e não insere registros operacionais. A validação com duas contas reais continua distinta do aceite da demonstração.

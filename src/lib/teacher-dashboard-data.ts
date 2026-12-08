@@ -8,9 +8,10 @@ export async function getTeacherDashboard(sb:SupabaseClient,userId:string,period
  if(error||!data||data.teacher?.id!==userId)throw new Error('Não foi possível carregar seu painel. Tente novamente.');
  const records={...data,unavailable:[...(data.unavailable||[])],business:null} as TeacherDashboardRecords;
  if(records.teacher.entrepreneur){
-  const finance=await sb.rpc('teacher_business_payload');
-  if(finance.error||!finance.data)records.unavailable.push('Financeiro');
-  else records.business=finance.data;
+  try{const finance=await sb.rpc('teacher_business_payload');
+   if(finance.error||!finance.data)records.unavailable.push('Financeiro');
+   else records.business=finance.data;
+  }catch{records.unavailable.push('Financeiro');}
  }
  return buildTeacherDashboard(records,now,{period});
 }

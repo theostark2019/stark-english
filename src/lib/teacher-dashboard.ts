@@ -97,7 +97,8 @@ export function buildTeacherDashboard(records:TeacherDashboardRecords, now=new D
  // Defense in depth: a regular teacher never gets a business object serialized into the page.
  if(records.teacher.entrepreneur&&records.business&&!missing.has('Financeiro')){
   const settings=records.business.settings;
-  const entries=unique(records.business.entries).filter(e=>e.status!=='cancelled');
+  const allEntries=unique(records.business.entries);
+  const entries=allEntries.filter(e=>e.status!=='cancelled');
   const billed=(month:string)=>entries.filter(e=>e.kind==='income'&&e.status!=='forecast'&&e.competence.slice(0,7)===month);
   const paid=(month:string,kind:'income'|'expense')=>entries.filter(e=>e.kind===kind&&e.status==='paid'&&e.paidOn&&e.paidOn<=today&&e.paidOn.startsWith(month));
   const billedCents=amount(billed(period)),receivedCents=amount(paid(period,'income')),expensesCents=amount(paid(period,'expense'));
@@ -117,7 +118,7 @@ export function buildTeacherDashboard(records:TeacherDashboardRecords, now=new D
    activityValueCents:periodHeld.length+new Set(periodReviews.map(r=>r.attemptId)).size>0?Math.round(billedCents/(periodHeld.length+new Set(periodReviews.map(r=>r.attemptId)).size)):null,
    liquidity:settings.assetsCents!==null&&settings.liabilitiesCents!==null&&settings.liabilitiesCents>0?settings.assetsCents/settings.liabilitiesCents:null,
    cashCents,cashCoverage:cashCents!==null&&next30>0?cashCents/next30:null,overdueCents,delinquency:ratio(overdueCents,amount(dueIncome)),cashMargin:receivedCents>0?Math.round((receivedCents-expensesCents)/receivedCents*100):null,
-   occupancy:settings.weeklyCapacity&&settings.weeklyCapacity>0?ratio(weekPlanned,settings.weeklyCapacity):null,history,forecast,entries,settings};
+   occupancy:settings.weeklyCapacity&&settings.weeklyCapacity>0?ratio(weekPlanned,settings.weeklyCapacity):null,history,forecast,entries:allEntries,settings};
  }
  return {teacher:{...records.teacher,name:records.teacher.name||'Professor'},period,asOf,preview:Boolean(options.preview),kpis,students,meetings:meetings.filter(m=>m.status==='scheduled').sort((a,b)=>a.startsAt.localeCompare(b.startsAt)),reviewQueue:queue,overdue,messages,unsettledMeetings:tracking?held.filter(m=>localDay(new Date(m.startsAt))>=tracking&&!settled.has(m.id)):[],creditsByStudent:students.map(s=>{const id=s.linkedId||s.id,p=available.filter(c=>c.studentId===id);return {studentId:id,lessons:creditStudents.has(id)?p.reduce((n,c)=>n+c.left,0):null,hours:creditStudents.has(id)?p.reduce((n,c)=>n+c.left*c.minutesPerLesson/60,0):null};}),trials:records.trials,authorship:authors,business,unavailable:[...missing]};
 }

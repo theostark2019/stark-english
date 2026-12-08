@@ -1,25 +1,24 @@
 'use client';
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {teacherPreviewRecords} from '@/lib/teacher-dashboard-preview';
-import {buildTeacherDashboard,type TeacherTrial,type TeacherLedgerEntry} from '@/lib/teacher-dashboard';
+import {buildTeacherDashboard,type TeacherDashboardRecords} from '@/lib/teacher-dashboard';
+import {applyTeacherPreviewAction} from '@/lib/teacher-dashboard-actions';
 import {TeacherDashboard,type TeacherAction} from './TeacherDashboard';
+const STORAGE='stark-teacher-demo-v2';
+const arrays=['students','meetings','reviews','reviewSessions','reviewQueue','assignments','messages','trials','authorship','settlements','credits','outcomes','unavailable'] as const;
+function restore(raw:string):TeacherDashboardRecords{
+ const parsed=JSON.parse(raw);
+ if(parsed?.version!==2||parsed.records?.teacher?.id!=='demo-teacher'||!arrays.every(k=>Array.isArray(parsed.records[k]))||!Array.isArray(parsed.records.business?.entries))throw new Error('Outdated preview');
+ return parsed.records;
+}
 export function TeacherDashboardPreview({entrepreneur,period,asOf}:{entrepreneur:boolean;period?:string;asOf:string}){
- const [records,setRecords]=useState(()=>teacherPreviewRecords(entrepreneur,new Date(asOf)));
+ const [records,setRecords]=useState(()=>teacherPreviewRecords(true,new Date(asOf))),[clock,setClock]=useState(asOf),[warning,setWarning]=useState('');
+ const current=useRef(records);
+ useEffect(()=>{try{const saved=sessionStorage.getItem(STORAGE);if(saved){const next=restore(saved);current.current=next;setRecords(next);}}catch{setWarning('Os exemplos foram restaurados porque os dados desta sessão estavam incompletos.');}},[]);
  const action:TeacherAction=async(name,payload)=>{
-  const id=String(payload.id||crypto.randomUUID()),at=asOf;
-  if(name==='meeting'&&payload.status==='held'&&Date.parse(records.meetings.find(m=>m.id===id)?.startsAt||'')>Date.parse(asOf))throw new Error('A aula só pode ser marcada como realizada após o horário agendado.');
-  if(name==='business_entry'&&(!Number(payload.amountCents)||payload.status==='paid'&&!payload.paidOn||payload.kind==='income'&&!payload.clientKey))throw new Error('Informe valor, cliente da receita e data para pagamentos realizados.');
-  setRecords(old=>{
-   const next={...old};
-   if(name==='read_message')next.messages=old.messages.map(m=>m.id===id?{...m,readAt:at}:m);
-   if(name==='meeting'){next.meetings=old.meetings.map(m=>m.id===id?{...m,status:String(payload.status)}:m);next.outcomes=[...old.outcomes,{id:crypto.randomUUID(),meetingId:id,status:String(payload.status),initiator:String(payload.initiator),at}];}
-   if(name==='trial')next.trials=[...old.trials.filter(t=>t.id!==id),{...payload,id} as TeacherTrial];
-   if(name==='settle')next.settlements=[...old.settlements,{meetingId:String(payload.meetingId),at}];
-   if(name==='credit')next.credits=[...old.credits,{id,studentId:String(payload.studentId),lessons:Number(payload.lessons),minutesPerLesson:Number(payload.minutes),startsOn:String(payload.startsOn),endsOn:payload.endsOn?String(payload.endsOn):null}];
-   if(name==='business_entry'&&old.business)next.business={...old.business,entries:[...old.business.entries.filter(e=>e.id!==id),{...payload,id} as TeacherLedgerEntry]};
-   if(name==='business_settings'&&old.business)next.business={...old.business,settings:payload as typeof old.business.settings};
-   return next;
-  });
+  const now=new Date(),next=applyTeacherPreviewAction(current.current,name,payload,now,crypto.randomUUID());current.current=next;setRecords(next);setClock(now.toISOString());
+  try{sessionStorage.setItem(STORAGE,JSON.stringify({version:2,records:next}));setWarning('');}catch{setWarning('O navegador não permitiu salvar os exemplos. As alterações continuam disponíveis enquanto esta página estiver aberta.');}
  };
- return <TeacherDashboard data={buildTeacherDashboard(records,new Date(asOf),{period,preview:true})} onAction={action}/>;
+ function reset(){const now=new Date(),next=teacherPreviewRecords(true,now);current.current=next;setRecords(next);setClock(now.toISOString());try{sessionStorage.removeItem(STORAGE);setWarning('');}catch{setWarning('Não foi possível limpar o armazenamento desta sessão.');}}
+ return <>{warning&&<p className="sd-notice" role="status">{warning}</p>}<TeacherDashboard data={buildTeacherDashboard({...records,teacher:{...records.teacher,entrepreneur}},new Date(clock),{period,preview:true})} onAction={action} onReset={reset}/></>;
 }

@@ -15,5 +15,5 @@ export default async function AuthoringDetail({params,searchParams}:{params:Prom
   references=record&&'modules' in record.document?await getAuthoringReferences(sb,courseReferences(record.document)):[];
  }catch{return <main className="au-page"><h1>Rascunho indisponível</h1><p role="alert">Não foi possível carregar esta versão. Tente novamente.</p><Link href="/teacher/authoring">Voltar ao criador</Link></main>;}
  if(!record)notFound();
- return <AuthoringEditor key={id+':'+record.revision} initialRecord={record} initialReferences={references}/>;
+ return <AuthoringEditor key={id+':'+record.revision+':'+record.state} initialRecord={record} initialReferences={references}/>;
 }

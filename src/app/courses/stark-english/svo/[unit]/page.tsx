@@ -1,14 +1,14 @@
 export const dynamic='force-dynamic';
 import Link from 'next/link';
 import {notFound,redirect} from 'next/navigation';
-import {requireCourseContent} from '@/lib/learning-access';
+import {requireEpisodeContent} from '@/lib/learning-access';
 import {SVO_LESSONS,SVO_REVIEWS,SVO_ALL_WORDS,getSvoWords} from '@/lib/svo-curriculum-data';
 import {SvoCourseLesson} from '@/components/SvoCourseLesson';
 import {SvoCourseReview} from '@/components/SvoCourseReview';
 export default async function SvoUnit({params}:{params:Promise<{unit:string}>}){
  const {unit}=await params;
  if(!SVO_LESSONS[unit]&&!SVO_REVIEWS[unit])notFound();
- const {sb,user,access}=await requireCourseContent('stark-english');
+ const {sb,user,access}=await requireEpisodeContent('stark-english',unit);
  if(user&&!access.staff){
   const {data:episode}=await sb.from('episodes').select('id,status').eq('code',unit).maybeSingle();
   if(episode?.status==='published'){

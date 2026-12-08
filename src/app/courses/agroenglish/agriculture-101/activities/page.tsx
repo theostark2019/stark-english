@@ -1,9 +1,9 @@
 export const dynamic='force-dynamic';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
-import {requireCourseContent} from '@/lib/learning-access';
+import {requireEpisodeContent} from '@/lib/learning-access';
 export default async function Agro101ActivitiesPreview(){
- const {sb,user,access}=await requireCourseContent('agroenglish');
+ const {sb,user,access}=await requireEpisodeContent('agroenglish','AGRO-A1-01');
  if(user&&!access.staff){
   const {data:episode}=await sb.from('episodes').select('id').eq('code','AGRO-A1-01').maybeSingle();
   if(episode){

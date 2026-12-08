@@ -19,7 +19,7 @@ const detail=loadProjectModule('src/app/teacher/authoring/[id]/page.tsx',externa
 const contains=(html,s)=>{assert.ok(html.includes(s),s);checks++;};
 const absent=(html,s)=>{assert.ok(!html.includes(s),s);checks++;};
 let html=renderToStaticMarkup(await home({searchParams:Promise.resolve({})}));
-for(const text of ['ETAPA 3 DE 5','Criar curso','Criar aula','Permissões do criador','236','Seus rascunhos ainda não aparecem para os alunos.','/teacher/authoring/import'])contains(html,text);
+for(const text of ['ETAPA 4 DE 5','Criar curso','Criar aula','Permissões do criador','236','Os cursos publicados podem ser vinculados às ofertas.','/teacher/authoring/import'])contains(html,text);
 absent(html,'<button type="submit">Publicar');
 payload.access={canAuthor:false,manageAccess:false,canReview:false,canPublish:false};
 html=renderToStaticMarkup(await home({searchParams:Promise.resolve({})}));

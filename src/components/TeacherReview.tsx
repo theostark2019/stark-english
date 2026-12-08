@@ -2,6 +2,8 @@
 import {useState} from 'react';
 import {useTeacherReviewTime} from '@/lib/use-teacher-review-time';
 import {browserClient} from '@/lib/supabase/browser';
+import type {LessonDocument} from '@/lib/authoring';
+import {blockArray,blockObject,blockText} from '@/lib/authoring-blocks';
 type Attempt={id:string;student_id:string;status:string;claimed_by:string|null;episode_id:string};
 type Response={id:string;activity_key:string;field_key:string;response:Record<string,unknown>};
 type FileRow={id:string;activity_key:string;storage_path:string;mime_type:string};
@@ -11,8 +13,12 @@ const activityOrder=['reading','vocabulary','substitution','word_families','firs
 function responseLabel(field:string){
  return field==='28'?'Flashcard familiarity (28 words)':field==='first-final'||field==='transfer-final'?'Final written performance':field.replaceAll('-',' ').replaceAll('_',' ');
 }
-function responseDisplay(row:Response){
+function responseDisplay(row:Response,authored?:LessonDocument){
  const raw=Object.prototype.hasOwnProperty.call(row.response,'value')?row.response.value:row.response.text;
+ if(row.activity_key==='authored'&&authored&&raw&&typeof raw==='object'&&!Array.isArray(raw)){
+  const answers=raw as Record<string,{text?:string;completed?:boolean;values?:string[];choices?:number[];ratings?:number[]}>;
+  return authored.blocks.map(b=>{const a=answers[b.id]||{},items=blockArray(b.data.items).filter(blockObject);return [b.title.toUpperCase(),b.instructions,a.completed?'Atividade marcada como concluída.':'',a.text||'',...(a.values||[]).map((v,i)=>(i+1)+'. '+v),...(a.choices||[]).map((v,i)=>(i+1)+'. '+blockText(blockArray(items[i]?.options)[v])),a.ratings?'Flashcards · familiaridade 0–3: '+a.ratings.join(', '):''].filter(Boolean).join('\n')}).join('\n\n');
+ }
  if(row.activity_key==='agro02'&&raw&&typeof raw==='object'&&!Array.isArray(raw)){
   const p=raw as Record<string,unknown>;const rehearsal=p.practice as Record<string,unknown>|undefined;
   return ['AGROENGLISH 0.2 · '+String(p.code||''),'',
@@ -105,7 +111,7 @@ function responseDisplay(row:Response){
  return JSON.stringify(raw,null,2);
 }
 
-export function TeacherReview({attempt,responses,files,history=[],currentTeacher,criteria,studentName,episodeTitle}:{attempt:Attempt;responses:Response[];files:FileRow[];history?:EvidenceVersion[];currentTeacher:string;criteria:Criterion[];studentName:string;episodeTitle:string}){
+export function TeacherReview({attempt,responses,files,history=[],currentTeacher,criteria,studentName,episodeTitle,authored}:{attempt:Attempt;responses:Response[];files:FileRow[];history?:EvidenceVersion[];currentTeacher:string;criteria:Criterion[];studentName:string;episodeTitle:string;authored?:{document:LessonDocument;revision:number}}){
  const [status,setStatus]=useState(attempt.status),[claimedBy,setClaimedBy]=useState(attempt.claimed_by);
  const [feedback,setFeedback]=useState(''),[scores,setScores]=useState<Record<string,number>>({}),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const timer=useTeacherReviewTime(attempt.id,status==='claimed'&&claimedBy===currentTeacher);
@@ -128,8 +134,9 @@ export function TeacherReview({attempt,responses,files,history=[],currentTeacher
  }
  return <section className="panel"><a href="/teacher/reviews">← Review queue</a><h1>{episodeTitle} · Review</h1><p><strong>Student:</strong> {studentName}</p><p><span className="tag">{status.replaceAll('_',' ')}</span></p>
   {status==='claimed'&&claimedBy===currentTeacher&&<p role="status">Tempo de correção registrado: {Math.floor(timer.seconds/60)} min {timer.seconds%60} s · pausa ao sair da página ou após 1 min sem interação.</p>}{timer.warning&&<p role="status" className="notice">{timer.warning}</p>}
+  {authored&&<p className="notice">Aula e rubrica fixadas na versão {authored.revision}. A finalização concede {authored.document.minutes} minutos, contados uma vez por aula.</p>}
   <h2>Evidence and submissions</h2>{responses.length===0&&<p>No written evidence saved.</p>}
-  <div className="responses">{responses.slice().sort((a,b)=>activityOrder.indexOf(a.activity_key)-activityOrder.indexOf(b.activity_key)||a.field_key.localeCompare(b.field_key)).map(r=><section className="response" key={r.id}><strong>{r.activity_key.replaceAll('_',' ')} · {responseLabel(r.field_key)}</strong><p style={{whiteSpace:'pre-wrap'}}>{responseDisplay(r)}</p></section>)}</div>
+  <div className="responses">{responses.slice().sort((a,b)=>activityOrder.indexOf(a.activity_key)-activityOrder.indexOf(b.activity_key)||a.field_key.localeCompare(b.field_key)).map(r=><section className="response" key={r.id}><strong>{r.activity_key==='authored'?'Portfólio da aula':r.activity_key.replaceAll('_',' ')+' · '+responseLabel(r.field_key)}</strong><p style={{whiteSpace:'pre-wrap'}}>{responseDisplay(r,authored?.document)}</p></section>)}</div>
   <h2>Audio and attached evidence</h2>{!files.length&&<p>No files submitted.</p>}{files.map(f=><p key={f.id}><button className="secondary" onClick={()=>open(f.storage_path)}>Open {f.activity_key.replaceAll('_',' ')} · {f.mime_type}</button></p>)}
   {history.length>0&&<details className="panel"><summary>Submission history · {history.length} saved performance{history.length===1?'':'s'}</summary>{history.map((v,i)=><article className="response" key={v.id}><strong>Performance {i+1} · {new Date(v.submitted_at).toLocaleString()}</strong><p style={{whiteSpace:'pre-wrap'}}>{String(v.payload.proof||'Spoken performance')}</p>{v.file_ids.map(id=>{const file=files.find(f=>f.id===id);return file?<p key={id}><button className="secondary" onClick={()=>void open(file.storage_path)}>Open this performance's audio</button></p>:null})}</article>)}</details>}
   {status==='submitted'&&<button className="gold" disabled={busy} onClick={claim}>Claim submission</button>}

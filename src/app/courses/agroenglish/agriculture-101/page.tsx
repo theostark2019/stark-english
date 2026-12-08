@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import {requireCourseContent} from '@/lib/learning-access';
+import {requireEpisodeContent} from '@/lib/learning-access';
 import {agroMediaManifest} from '@/lib/agro-media';
 import {AGRO_READING_TEXTS} from '@/lib/agro-reading-data';
 import {Agro101ReadingPlayer} from '@/components/Agro101ReadingPlayer';
@@ -16,7 +16,7 @@ const steps=[
 ];
 export const dynamic='force-dynamic';
 export default async function Agro101Hub(){
- const {sb,access}=await requireCourseContent('agroenglish');
+ const {sb,access}=await requireEpisodeContent('agroenglish','AGRO-A1-01');
  const [{data:{user}},mediaData,{data:episode}]=await Promise.all([
   sb.auth.getUser(),agroMediaManifest(sb),
   sb.from('episodes').select('id,code,title,level,minutes,status').eq('code','AGRO-A1-01').maybeSingle()

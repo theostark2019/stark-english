@@ -8,8 +8,10 @@ import {AuthoringBlockFields} from './AuthoringBlockFields';
 import {AuthoringCourseBuilder} from './AuthoringCourseBuilder';
 import {exportAuthoringRecord} from '@/lib/authoring-import';
 import {downloadAuthoringText} from '@/lib/authoring-import-browser';
+import {AuthoringWorkflow} from './AuthoringWorkflow';
+import type {WorkflowGateway} from '@/lib/publication-gateway';
 
-export function AuthoringEditor({initialRecord,initialReferences=[],gateway:provided,demo=false,baseHref}:{initialRecord:AuthoringRecord;initialReferences?:LessonReferenceSummary[];gateway?:AuthoringGateway;demo?:boolean;baseHref?:string}){
+export function AuthoringEditor({initialRecord,initialReferences=[],gateway:provided,demo=false,baseHref,workflowGateway}:{initialRecord:AuthoringRecord;initialReferences?:LessonReferenceSummary[];gateway?:AuthoringGateway;demo?:boolean;baseHref?:string;workflowGateway?:WorkflowGateway}){
  const realGateway=useMemo(()=>realAuthoringGateway(),[]),gateway=provided||realGateway;
  const [record,setRecord]=useState(initialRecord),[history,setHistory]=useState(()=>newDraftHistory(initialRecord.document));
  const [baseline,setBaseline]=useState(()=>JSON.stringify(initialRecord.document)),[selected,setSelected]=useState('blocks' in initialRecord.document?initialRecord.document.blocks[0]?.id||'':'');
@@ -54,14 +56,15 @@ export function AuthoringEditor({initialRecord,initialReferences=[],gateway:prov
  const timestamp=(value:string)=>new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(value));
  return <main className="au-page ae-page" lang="pt-BR">
   <nav className="au-breadcrumb"><a href={demo?'/gestao/criador':'/teacher/authoring?kind='+record.kind}>← Acervo do criador</a>{!demo&&<a href="/teacher">Painel do professor</a>}<a href={demo?'/gestao/criador/importar':'/teacher/authoring/import'}>Importar cursos e aulas</a>{record.revision!==record.currentRevision&&<a href={currentHref}>Abrir versão atual →</a>}</nav>
-  <header className="au-hero ae-hero"><p className="au-eyebrow">CRIADOR · ETAPA 3 DE 5 · {record.kind==='course'?'CURSO':'AULA'} EM RASCUNHO</p><h1>{document.title||'Seu próximo conteúdo'}</h1>
+  <header className="au-hero ae-hero"><p className="au-eyebrow">CRIADOR · ETAPA 4 DE 5 · {record.kind==='course'?'CURSO':'AULA'}</p><h1>{document.title||'Seu próximo conteúdo'}</h1>
    <p>{AUTHORING_TEMPLATES[document.template]} · {document.level} · {document.minutes} minutos previstos</p><div className="au-pills"><span>{readOnly?'Somente consulta':'Edição por blocos'}</span><span>Versão {record.revision}</span><span>{dirty?'Alterações sem salvar':'Tudo salvo nesta versão'}</span>{!refreshMissing&&<span>Registro: {timestamp(record.createdAt)}</span>}</div>
   </header>
-  <div className="ae-toolbar"><div><strong>{'blocks' in document?prepared+' de '+document.blocks.length+' blocos com elementos principais':document.modules.length+' módulos · '+document.modules.reduce((n,m)=>n+m.lessons.length,0)+' aulas referenciadas'}</strong><small>A publicação e a revisão pedagógica serão habilitadas na etapa 4.</small></div>
+  <div className="ae-toolbar"><div><strong>{'blocks' in document?prepared+' de '+document.blocks.length+' blocos com elementos principais':document.modules.length+' módulos · '+document.modules.reduce((n,m)=>n+m.lessons.length,0)+' aulas referenciadas'}</strong><small>Salve, confira a prévia e envie a versão para revisão.</small></div>
    {!readOnly&&<div className="ae-toolbar-actions"><button type="button" className="ae-secondary" disabled={busy||!history.undo.length} onClick={()=>{setHistory(undoDraft);setError('');setNotice('');}}>Desfazer</button><button type="button" className="ae-secondary" disabled={busy||!history.redo.length} onClick={()=>{setHistory(redoDraft);setError('');setNotice('');}}>Refazer</button><button type="button" disabled={busy||!dirty} onClick={()=>void save()}>{busy?'Salvando…':'Salvar nova versão'}</button></div>}
   </div>
   {record.revision===record.currentRevision&&<div className="au-actions ai-export"><button type="button" className="ae-secondary" disabled={busy||dirty} onClick={()=>downloadAuthoringText(JSON.stringify(exportAuthoringRecord(record),null,2),'stark-learning-'+record.id+'.json')}>Exportar versão salva em JSON</button><span>Preserve o ID e a versão ao editar na conversa e importar novamente.</span></div>}
   {error&&<p role="alert" className="au-error">{error}</p>}{notice&&<p role="status" className="au-success">{notice}</p>}
+  {(!demo||workflowGateway)&&<AuthoringWorkflow record={record} dirty={dirty} busy={busy} demo={demo} gateway={workflowGateway} onChange={next=>{setRecord(next);setHistory(newDraftHistory(next.document));setBaseline(JSON.stringify(next.document));setNotice('Estado atualizado.');}}/>}
   {(conflict||refreshMissing)&&<p className="ae-help">Suas alterações continuam nesta tela. <a href={currentHref}>Recarregar versão atual</a></p>}
   <details className="au-card ae-settings"><summary>Cadastro e objetivos</summary><fieldset className="ae-fields" disabled={readOnly||busy}>
    <label className="ae-field ae-field-wide">Título<input maxLength={150} value={document.title} onChange={e=>change({...document,title:e.target.value},'metadata:title')}/></label>

@@ -7,7 +7,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   if (pathname === '/gestao' || pathname.startsWith('/gestao/')) return <>{children}</>;
   const teacher = pathname === '/teacher' || pathname === '/teacher/authoring' || pathname.startsWith('/teacher/authoring/');
-  const learning = ['/dashboard', '/courses', '/series', '/episodes', '/lessons'].some(path => pathname === path || pathname.startsWith(path + '/'));
+  const learning = ['/dashboard', '/courses', '/series', '/episodes', '/lessons', '/learning', '/offers'].some(path => pathname === path || pathname.startsWith(path + '/'));
   return <>
     <header className={learning || teacher ? 'learning-appbar' : 'top'}>
       <Link className="brand" href={pathname === "/dashboard" ? "/dashboard" : "/courses"}>STARK <span>LEARNING</span></Link>

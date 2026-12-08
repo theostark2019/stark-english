@@ -1,5 +1,7 @@
 import 'server-only';
 import type {SupabaseClient} from '@supabase/supabase-js';
+import type {PublishedCourse} from './authoring-publication';
+import {isPortalSlug} from './course-portals';
 import {
   buildStudentDashboard, emptyDashboardRecords,
   type DashboardRecords, type DashboardCourseRow, type DashboardAssignment, type DashboardAttempt,
@@ -46,7 +48,10 @@ export async function getStudentDashboard(sb: SupabaseClient, authenticatedUserI
   ]);
   if (profile.error) unavailable.add('Perfil');
   if (goal.error) unavailable.add('Meta de aprendizagem');
-  const courseIds = [...new Set(enrollments.map(e => e.course_id))];
+  const authored=await sb.rpc('authoring_learning',{p_action:'dashboard',p_data:{}});
+  if(authored.error||!authored.data||!Array.isArray(authored.data.programIds)||!Array.isArray(authored.data.courses))throw new Error('Não foi possível conferir seus cursos publicados.');
+  const authoredCourses=authored.data.courses as PublishedCourse[];
+  const courseIds = [...new Set([...enrollments.map(e => e.course_id),...authored.data.programIds as string[]])];
   const courses = courseIds.length ? await readAll<DashboardCourseRow>(sb.from('courses').select('id,slug,title,description').in('id', courseIds).order('id'), 'Cursos', true) : [];
   if (courses.length !== courseIds.length) throw new Error('Não foi possível carregar todos os seus cursos. Tente novamente.');
   const series = courseIds.length ? await readAll<DashboardRecords['series'][number]>(sb.from('series').select('id,course_id,name').in('course_id', courseIds).order('id'), 'Currículo', true) : [];
@@ -62,5 +67,12 @@ export async function getStudentDashboard(sb: SupabaseClient, authenticatedUserI
   records.name = profile.data?.full_name || 'Aluno';
   records.goal = goal.data?.title || null;
   Object.assign(records, {courses, series, episodes, assignments, attempts, reviews, credits, sessions, days, contracts, meetings, homework, unavailable: [...unavailable]});
-  return buildStudentDashboard(records, now);
+  const dashboard=buildStudentDashboard(records, now),legacyPrograms=new Set(enrollments.map(e=>e.course_id));
+  dashboard.courses=dashboard.courses.filter(c=>legacyPrograms.has(c.id));
+  for(const c of authoredCourses){
+    const ids=new Set(c.lessons?.map(l=>l.id)||[]),assigned=assignments.filter(a=>ids.has(a.episode_id)),done=new Set([...credits.map(x=>x.episode_id),...attempts.filter(a=>a.status==='finalized').map(a=>a.episode_id)]),completed=assigned.filter(a=>done.has(a.episode_id)).length;
+    dashboard.courses.push({id:c.id,title:c.title,description:c.description,portal:isPortalSlug(c.programSlug)?c.programSlug:'stark-english',href:'/learning/courses/'+c.id,assigned:assigned.length,completed,progress:assigned.length?Math.round(100*completed/assigned.length):null,level:c.level});
+  }
+  for(const a of [...dashboard.activities,...dashboard.awaitingReview]){const episode=assignments.find(x=>x.id===a.id)?.episode_id,c=authoredCourses.find(c=>c.lessons?.some(l=>l.id===episode));if(c){a.courseId=c.id;a.courseTitle=c.title;}}
+  return dashboard;
 }

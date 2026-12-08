@@ -4,6 +4,8 @@ import {getLearningAccess} from '@/lib/learning-access';
 import {canBrowseCourses} from '@/lib/learning-access-policy';
 import {CourseIntroduction} from '@/components/CourseIntroduction';
 import {StreamingCourseDashboard} from '@/components/StreamingCourseDashboard';
+import {PublishedCourseShelf} from '@/components/PublishedCourseShelf';
+import {publishedCourses} from '@/lib/publication-data';
 
 import {getCourseStreamLearning,type StreamLearning} from '@/lib/course-stream-data';
 import {isPortalSlug,type CoursePreview,type CourseStatus} from '@/lib/course-portals';
@@ -40,5 +42,8 @@ export default async function CoursePortal({params,searchParams}:{
    <p role="alert">Your course is enrolled, but the learning record could not be loaded. Please try again.</p>
    <p><a href="/courses">Back to the course selector</a></p></section>}
  }
- return <StreamingCourseDashboard staff={access.staff} seriesIds={seriesIds} contentRequired={search.access==='required'} slug={slug} course={course} status={account} learning={learning} query={query} starkCatalog={starkCatalog}/>;
+ const published=await publishedCourses(sb,course.id);
+ const filteredPublished=published.filter(c=>!query||[c.title,c.description,c.level].join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+ const legacyCourse={...course,series:course.series.filter(s=>s.name!=='Acervo do criador'),publishedEpisodes:course.publishedEpisodes.filter(e=>!e.code.startsWith('AUTH-'))};
+ return <><StreamingCourseDashboard staff={access.staff} seriesIds={seriesIds} contentRequired={search.access==='required'} slug={slug} course={legacyCourse} status={account} learning={learning} query={query} starkCatalog={starkCatalog}/><PublishedCourseShelf courses={filteredPublished} title="Séries, filmes e aulas publicados"/></>;
 }

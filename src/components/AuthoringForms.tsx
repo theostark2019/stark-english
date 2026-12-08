@@ -44,7 +44,7 @@ export function AuthoringMetadataForm({kind,programs,record}:{kind:AuthoringKind
   {conflict&&<p className="au-wide">Copie suas alterações antes de <button type="button" className="au-link-button" onClick={()=>router.refresh()}>recarregar o documento</button>.</p>}
   {existing&&<Link className="au-wide" href={'/teacher/authoring/'+existing}>Abrir o registro existente →</Link>}
   <div className="au-wide au-actions"><button type="submit" disabled={busy}>{busy?'Salvando…':record?'Salvar nova versão':kind==='course'?'Criar rascunho do curso':'Criar rascunho da aula'}</button>
-   <span>Salvo no acervo. A publicação será habilitada na etapa 4.</span></div>
+   <span>Salvo no acervo. Revise e aprove a versão antes de publicar.</span></div>
  </form>;
 }
 
@@ -66,8 +66,8 @@ export function AuthoringAccessForm({staff}:{staff:AuthoringStaff[]}){
   <label className="au-wide">Membro da equipe<select value={selected} onChange={e=>{setSelected(e.target.value);setError('');setNotice('');}}>{candidates.map(s=><option key={s.id} value={s.id}>{s.label} · {s.hierarchy}</option>)}</select></label>
   <fieldset key={selected+JSON.stringify(member)} className="au-wide au-checkboxes"><legend>Capacidades do criador</legend>
    <label><input type="checkbox" name="canAuthor" defaultChecked={member?.canAuthor}/> Criar e editar os próprios rascunhos</label>
-   <label><input type="checkbox" name="canReview" defaultChecked={member?.canReview}/> Revisar · disponível na etapa 4</label>
-   <label><input type="checkbox" name="canPublish" defaultChecked={member?.canPublish}/> Publicar · disponível na etapa 4</label>
+   <label><input type="checkbox" name="canReview" defaultChecked={member?.canReview}/> Revisar e aprovar</label>
+   <label><input type="checkbox" name="canPublish" defaultChecked={member?.canPublish}/> Publicar versões aprovadas</label>
   </fieldset>
   {error&&<p role="alert" className="au-wide au-error">{error}</p>}{notice&&<p role="status" className="au-wide au-success">{notice}</p>}
   <div className="au-actions au-wide"><button type="submit" disabled={busy}>{busy?'Salvando…':'Salvar permissões'}</button><span>O Principal administra o criador. A consulta do acervo permanece disponível para toda a staff ativa.</span></div>

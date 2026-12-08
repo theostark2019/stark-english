@@ -1,7 +1,7 @@
 export const dynamic='force-dynamic';
 import {notFound,redirect} from 'next/navigation';
 import Link from 'next/link';
-import {requireInternalCatalog,requireCourseContent} from '@/lib/learning-access';
+import {requireInternalCatalog,requireEpisodeContent} from '@/lib/learning-access';
 import {isPortalSlug} from '@/lib/course-portals';
 import {canonicalLessonPath} from '@/lib/existing-learning-catalog';
 import {MarkdownLesson} from '@/components/StudentSubmission';
@@ -16,7 +16,8 @@ export default async function Episode({params}:{params:Promise<{id:string}>}){
  const {data:series}=await sb.from('series').select('id,name,course_id').eq('id',e.series_id).maybeSingle();
  const {data:course}=series?await sb.from('courses').select('slug').eq('id',series.course_id).maybeSingle():{data:null};
  if(!user||!course||!series||!isPortalSlug(course.slug))notFound();
- await requireCourseContent(course.slug);
+ if(e.code.startsWith('AUTH-'))redirect('/learning/lessons/'+id);
+ await requireEpisodeContent(course.slug,id);
  if(!access.staff){
   const {data:assignment}=await sb.from('lesson_assignments').select('id').eq('episode_id',id).eq('student_id',user.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
   if(assignment)redirect('/lessons/'+assignment.id);

@@ -4,7 +4,7 @@ import {useRouter} from 'next/navigation';
 import {useState} from 'react';
 import {browserClient} from '@/lib/supabase/browser';
 import {StreamingLibrary} from '@/components/StreamingLibrary';
-import {publicLibraryItems, type LibraryView} from '@/lib/course-library';
+import {publicLibraryItems, type LibraryView,type LibraryItem} from '@/lib/course-library';
 import {PORTALS,type PortalSlug,type CoursePreview,type CourseStatus} from '@/lib/course-portals';
 
 type CatalogProps={catalog:CoursePreview[];status:CourseStatus};
@@ -56,8 +56,8 @@ export function CourseChooseButton({course,status}:{course:CoursePreview;status:
   {message&&<p role="status" className={'portal-choice-message'+(isError?' error':'')}>{message}</p>}
  </div>;
 }
-export function CourseExplorer({catalog, status, view = 'explore'}: CatalogProps & {view?: LibraryView}) {
- return <StreamingLibrary key={view} items={publicLibraryItems(catalog, status)} signedIn={status.signedIn} view={view}/>;
+export function CourseExplorer({catalog, status, view = 'explore',additionalItems=[]}: CatalogProps & {view?: LibraryView;additionalItems?:LibraryItem[]}) {
+ return <StreamingLibrary key={view} items={[...publicLibraryItems(catalog, status),...additionalItems]} signedIn={status.signedIn} view={view}/>;
 }
 export function PortalPreview({course,status}:{course:CoursePreview;status:CourseStatus}){
  const slug=course.slug as PortalSlug,d=PORTALS[slug];

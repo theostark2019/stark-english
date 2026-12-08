@@ -1,11 +1,11 @@
 export const dynamic='force-dynamic';
 import {redirect} from 'next/navigation';
-import {requireCourseContent} from '@/lib/learning-access';
+import {requireEpisodeContent} from '@/lib/learning-access';
 import {SVO_L01} from '@/lib/svo-lesson-data';
 import {SvoLessonOne} from '@/components/SvoLessonOne';
 
 export default async function SvoFirstLesson(){
- const {sb,user,access}=await requireCourseContent('stark-english');
+ const {sb,user,access}=await requireEpisodeContent('stark-english','SVO-L01');
  // Students with an actual teacher assignment always use the persistent workspace.
  if(user&&!access.staff){
   const {data:ep}=await sb.from('episodes').select('id').eq('code','SVO-L01').maybeSingle();

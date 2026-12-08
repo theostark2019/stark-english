@@ -81,7 +81,7 @@ assert.equal(safeLearningHref('//external.example/courses'), null);
 assert.equal(safeLearningHref('/courses/\\external.example'), null);
 assert.equal(safeLearningHref('/courses/stark-english/svo/lesson-1'), '/courses/stark-english/svo/lesson-1');
 
-function fakeDatabase(tables, failures = new Set()) {
+function fakeDatabase(tables, failures = new Set(), authored = {programIds:[],courses:[]}) {
   const reads = [];
   class Query {
     constructor(table) {this.table = table; this.filters = []; this.columns = '';}
@@ -99,7 +99,7 @@ function fakeDatabase(tables, failures = new Set()) {
     async range(start, end) {return this.response(start, end);}
     async maybeSingle() {return this.response(0, 0, true);}
   }
-  return {client: {from: table => new Query(table)}, reads};
+  return {client: {from: table => new Query(table), rpc:async(name,payload)=>{assert.equal(name,'authoring_learning');assert.deepEqual(JSON.parse(JSON.stringify(payload)),{p_action:'dashboard',p_data:{}});return failures.has(name)?{data:null,error:{message:'unavailable'}}:{data:authored,error:null};}}, reads};
 }
 const sid = 'authenticated-student';
 const own = rows => rows.map(row => ({...row, student_id: sid}));
@@ -118,6 +118,13 @@ const dbRows = {
 };
 const db = fakeDatabase(dbRows);
 const loaded = await getStudentDashboard(db.client, sid, now);
+const authoredDb=fakeDatabase({...dbRows,enrollments:[]},new Set(),{programIds:['c1'],courses:[{id:'new-course',title:'A new contracted course',description:'Course',programSlug:'agroenglish',level:'A1',revision:1,lessons:[{id:'e1'},{id:'e2'}]}]});
+const authoredDashboard=await getStudentDashboard(authoredDb.client,sid,now);
+assert.equal(authoredDashboard.courses.length,1,'An authored enrollment appears as its actual course, not a whole program');
+assert.equal(authoredDashboard.courses[0].id,'new-course');
+assert.equal(authoredDashboard.courses[0].href,'/learning/courses/new-course');
+assert.ok([...authoredDashboard.activities,...authoredDashboard.awaitingReview].filter(a=>a.kind==='lesson').every(a=>a.courseId==='new-course'),'Activities are grouped under the contracted course');
+await assert.rejects(()=>getStudentDashboard(fakeDatabase(dbRows,new Set(['authoring_learning'])).client,sid,now),/cursos publicados/);
 assert.equal(loaded.name, 'Aluno Autenticado');
 assert.equal(loaded.courses.length, 2);
 assert.ok(!JSON.stringify(loaded).includes('PRIVATE COURSE'));

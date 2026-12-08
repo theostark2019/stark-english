@@ -40,6 +40,8 @@ const reference={id:uuid(301),title:'Pinned lesson',source:'authored',revision:1
 const course={...document,modules:[{id:uuid(302),title:'A module',description:'',lessons:[{id:reference.id,revision:1}]}]};delete course.blocks;
 html=renderToStaticMarkup(React.createElement(builder,{document:course,references:[reference],change(){},gateway:{},readOnly:false}));
 contains(html,'/teacher/authoring/'+reference.id+'?revision=1');contains(html,'Adicionar módulo');
+html=renderToStaticMarkup(React.createElement(builder,{document:course,references:[reference],change(){},gateway:{},readOnly:false,demo:true,lessonHref:r=>'/gestao/criador/publicacao?tab=lesson&id='+r.id}));
+contains(html,'/gestao/criador/publicacao?tab=lesson&amp;id='+reference.id);
 html=renderToStaticMarkup(React.createElement(builder,{document:course,references:[reference],change(){},gateway:{},readOnly:true}));
 absent(html,'Adicionar módulo');absent(html,'Remover referência');contains(html,'<fieldset disabled=');
 const importer=loadProjectModule('src/components/AuthoringImport.tsx',common).AuthoringImport;

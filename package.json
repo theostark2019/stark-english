@@ -17,7 +17,8 @@
     "test:content:delivery": "node scripts/test-course-content-delivery.mjs",
     "test:authoring": "node scripts/test-authoring-contract.mjs",
     "test:authoring:security": "node scripts/test-authoring-security.mjs",
-    "test:authoring:ui": "node scripts/test-authoring-ui.mjs"
+    "test:authoring:ui": "node scripts/test-authoring-ui.mjs",
+    "test:authoring:editor": "node scripts/test-authoring-editor.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.6.1",

@@ -19,7 +19,7 @@ const detail=loadProjectModule('src/app/teacher/authoring/[id]/page.tsx',externa
 const contains=(html,s)=>{assert.ok(html.includes(s),s);checks++;};
 const absent=(html,s)=>{assert.ok(!html.includes(s),s);checks++;};
 let html=renderToStaticMarkup(await home({searchParams:Promise.resolve({})}));
-for(const text of ['ETAPA 1 DE 5','Criar curso','Criar aula','Permissões do criador','236','Seus rascunhos ainda não aparecem para os alunos.'])contains(html,text);
+for(const text of ['ETAPA 2 DE 5','Criar curso','Criar aula','Permissões do criador','236','Seus rascunhos ainda não aparecem para os alunos.'])contains(html,text);
 absent(html,'<button type="submit">Publicar');
 payload.access={canAuthor:false,manageAccess:false,canReview:false,canPublish:false};
 html=renderToStaticMarkup(await home({searchParams:Promise.resolve({})}));
@@ -28,10 +28,17 @@ payload.items=[{id:uuid(300),kind:'existing',title:'To Drink / To Study',code:'S
 html=renderToStaticMarkup(await home({searchParams:Promise.resolve({kind:'existing'})}));
 contains(html,'/courses/stark-english/svo/lesson-1');contains(html,'Consultar aula original');absent(html,'<textarea');
 html=renderToStaticMarkup(await detail({params:Promise.resolve({id:uuid(200)}),searchParams:Promise.resolve({})}));
-contains(html,'Salvar nova versão');contains(html,'?revision=1');contains(html,'edição dos exercícios será habilitada na etapa 2');
+contains(html,'Salvar nova versão');contains(html,'?revision=1');contains(html,'Blocos da aula');
 contains(html,'&lt;script&gt;');absent(html,'<script>alert(1)</script>');
 current={...current,canEdit:false,revision:1};
 html=renderToStaticMarkup(await detail({params:Promise.resolve({id:uuid(200)}),searchParams:Promise.resolve({revision:'1'})}));
-contains(html,'Somente consulta');contains(html,'Abrir versão atual');absent(html,'Salvar nova versão');absent(html,'<textarea');
+contains(html,'Somente consulta');contains(html,'Abrir versão atual');absent(html,'Salvar nova versão');contains(html,'<fieldset disabled=');absent(html,'Adicionar bloco');absent(html,'Remover bloco');
+const builder=loadProjectModule('src/components/AuthoringCourseBuilder.tsx',common).AuthoringCourseBuilder;
+const reference={id:uuid(301),title:'Pinned lesson',source:'authored',revision:1,level:'A1',state:'draft'};
+const course={...document,modules:[{id:uuid(302),title:'A module',description:'',lessons:[{id:reference.id,revision:1}]}]};delete course.blocks;
+html=renderToStaticMarkup(React.createElement(builder,{document:course,references:[reference],change(){},gateway:{},readOnly:false}));
+contains(html,'/teacher/authoring/'+reference.id+'?revision=1');contains(html,'Adicionar módulo');
+html=renderToStaticMarkup(React.createElement(builder,{document:course,references:[reference],change(){},gateway:{},readOnly:true}));
+absent(html,'Adicionar módulo');absent(html,'Remover referência');contains(html,'<fieldset disabled=');
 assert.equal(writes,0);checks++;
 console.log(`Authoring UI: ${checks} real component checks passed for drafts, capabilities, legacy routes, historical versions, escaping and read-only rendering.`);

@@ -30,7 +30,7 @@ invalid({...svo,ownerId:uuid(1)});
 invalid({...svo,blocks:[{...svo.blocks[0],data:JSON.parse('{"__proto__":{"unsafe":true}}')} ]});
 invalid({...svo,blocks:Array.from({length:41},(_,i)=>({...svo.blocks[0],id:uuid(i+1)}))});
 invalid({...svo,description:'a'.repeat(10001)});
-valid({...svo,objectives:['Introduce a colleague'],blocks:[{...svo.blocks[0],data:{words:[{term:'farm',translation:'fazenda',example:'I work on a farm.'}]}}]});
+valid({...svo,objectives:['Introduce a colleague'],blocks:[{...svo.blocks[0],data:{items:[{term:'farm',translation:'fazenda',example:'I work on a farm.'}]}}]});
 eq(authoringError({code:'40001'}).includes('Recarregue'),true,'Version conflicts ask for reload');
 eq(authoringError({code:'42501'}).includes('permissão'),true,'Access failure does not pretend to save');
 eq(authoringError({code:'23505'}).includes('existente'),true,'Identity collisions point to the existing record');

@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import {loadProjectModule} from './load-project-module.mjs';
+import {validBlockData,invalidBlockCases} from './fixtures/authoring-block-cases.mjs';
+const model=loadProjectModule('src/lib/authoring.ts');
+const fields=loadProjectModule('src/lib/authoring-blocks.ts');
+const ops=loadProjectModule('src/lib/authoring-editor.ts');
+const demo=loadProjectModule('src/lib/authoring-demo.ts');
+const uuid=n=>`00000000-0000-4000-9000-${String(n).padStart(12,'0')}`;
+let checks=0;
+const eq=(x,y,label)=>{assert.deepEqual(JSON.parse(JSON.stringify(x)),JSON.parse(JSON.stringify(y)),label);checks++;};
+const base={schemaVersion:1,title:'Editor test',description:'',level:'A1',template:'custom',objectives:[],minutes:60};
+const block=(type,data,index=100)=>({id:uuid(index),type,title:model.BLOCK_LABELS[type],instructions:'',data});
+for(const [type,data] of Object.entries(validBlockData)){
+ const b=block(type,data);eq(model.validateAuthoringDocument('lesson',{...base,blocks:[b]}),[],type+' content is supported');
+ eq(model.validateAuthoringDocument('lesson',{...base,blocks:[ops.createAuthoringBlock(type,uuid(101))]}),[],type+' allows an unfinished draft');
+ eq(fields.blockPreparation(b,{...base,blocks:[b]}),[],type+' fixture has the principal elements');
+}
+for(const [name,type,data] of invalidBlockCases){assert.ok(model.validateAuthoringDocument('lesson',{...base,blocks:[block(type,data)]}).length,name);checks++;}
+const vocabulary=block('vocabulary',validBlockData.vocabulary,500),cards=block('flashcards',{sourceBlockId:uuid(500),includeCumulative:true},501);
+const doc={...base,blocks:[vocabulary,cards]};eq(model.validateAuthoringDocument('lesson',doc),[],'Flashcards reference vocabulary once');
+assert.throws(()=>ops.removeLessonBlock(doc,vocabulary.id));checks++;
+assert.ok(model.validateAuthoringDocument('lesson',{...doc,blocks:[cards]}).length);checks++;
+eq(ops.moveItem(doc.blocks,0,1).map(b=>b.id),[cards.id,vocabulary.id],'Reordering keeps identities');
+const edited={...doc,title:'Edited title'};let history=ops.newDraftHistory(doc);
+history=ops.changeDraft(history,edited,'title');history=ops.changeDraft(history,{...edited,title:'Edited title again'},'title');
+eq(history.undo.length,1,'Typing in the same field is one undo group');
+history=ops.undoDraft(history);eq(history.document.title,doc.title,'Undo restores the prior document');
+history=ops.redoDraft(history);eq(history.document.title,'Edited title again','Redo restores content');
+eq(doc.title,'Editor test','Previous snapshots are not mutated');
+eq(fields.replaceChoiceOptions({options:['A','B'],correctIndex:1},['B','A']).correctIndex,0,'Reordering choices preserves the correct answer');
+eq(fields.replaceChoiceOptions({options:['A','B'],correctIndex:1},['A']).correctIndex,null,'Deleting the correct answer clears the key');
+const course={...base,modules:[{id:uuid(600),title:'Module',description:'',lessons:[{id:vocabulary.id,revision:1}]}]};
+assert.throws(()=>ops.addLessonReference(course,uuid(600),{id:vocabulary.id}));checks++;
+const linked=ops.addLessonReference(course,uuid(600),{id:cards.id});eq(linked.modules[0].lessons.length,2,'Course uses canonical references');
+eq(course.modules[0].lessons.length,1,'The original curriculum is not mutated');
+const store=demo.authoringDemoSeed(),record=demo.demoRecord(store,'svo');
+const next=demo.saveDemoRecord(store,record,{...record.document,title:'Saved example'},'2026-12-08T15:00:00Z');
+eq(demo.demoRecord(next,'svo').revision,2,'Demo uses versioned save');
+eq(demo.demoRecord(next,'svo',1).document.title,record.document.title,'Demo preserves history');
+assert.throws(()=>demo.saveDemoRecord(next,record,record.document,'2026-12-08T15:00:00Z'));checks++;
+assert.throws(()=>demo.saveDemoRecord(store,demo.demoRecord(store,'readonly'),record.document,'2026-12-08T15:00:00Z'));checks++;
+for(const [kind,versions] of Object.entries(store))for(const v of versions)eq(model.validateAuthoringDocument(kind===demo.DEMO_IDS.course?'course':'lesson',v.document),[],'Demo data satisfies the real contract');
+let failureMode='refresh-error',calls=[];
+const browser=loadProjectModule('src/lib/authoring-browser.ts',{'@/lib/supabase/browser':{browserClient:()=>({rpc:async(name,payload)=>{
+ calls.push({name,payload});
+ if(name==='authoring_command')return failureMode==='conflict'?{data:null,error:{code:'40001'}}:{data:{revision:2},error:null};
+ if(failureMode==='refresh-throw')throw Error('Network unavailable');
+ return {data:null,error:{message:'History unavailable'}};
+}})}}).realAuthoringGateway();
+eq(await browser.save(record,record.document),{revision:2,record:null},'A committed save survives a failed history refresh');
+eq(calls[1].payload.p_revision,2,'The refresh reads the exact committed revision');
+failureMode='refresh-throw';eq(await browser.save(record,record.document),{revision:2,record:null},'A network exception after commit does not report a failed write');
+failureMode='conflict';await assert.rejects(()=>browser.save(record,record.document),error=>error.code==='40001');checks++;
+console.log(`Authoring editor: ${checks} structured exercise, validation, identity, undo, answer key, course reference and demo checks passed.`);

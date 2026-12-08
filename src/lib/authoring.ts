@@ -1,3 +1,4 @@
+import {validateBlockData} from './authoring-blocks';
 export const AUTHORING_SCHEMA_VERSION=1 as const;
 export const AUTHORING_LEVELS=['A1','A2','B1','B1+','B2','B2+','C1','C2'] as const;
 export const AUTHORING_TEMPLATES={svo:'SVO · prática estruturada',applied:'Aplicado · comunicação e transferência',custom:'Personalizado'} as const;
@@ -51,6 +52,7 @@ export function validateAuthoringDocument(kind:AuthoringKind,value:unknown):stri
   for(const b of value.blocks){
    if(!object(b)||!exactKeys(b,['id','type','title','instructions','data'])||!isUuid(b.id)||!Object.keys(BLOCK_LABELS).includes(String(b.type))||!text(b.title,2,100)||!text(b.instructions,0,5000)||!object(b.data)||new TextEncoder().encode(JSON.stringify(b.data)).length>65536){errors.push('Há um bloco com formato inválido.');continue;}
    if(ids.has(b.id.toLowerCase()))errors.push('Um bloco foi incluído mais de uma vez.');ids.add(b.id.toLowerCase());
+   errors.push(...validateBlockData(b as AuthoringBlock,value.blocks as AuthoringBlock[]));
   }
  }else{
   if(!Array.isArray(value.modules)||value.modules.length>100)return [...errors,'O curso pode ter até 100 módulos.'];

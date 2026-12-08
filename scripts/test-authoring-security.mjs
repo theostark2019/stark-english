@@ -1,6 +1,9 @@
 import {PGlite} from '@electric-sql/pglite';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import {loadProjectModule} from './load-project-module.mjs';
+import {validBlockData,invalidBlockCases} from './fixtures/authoring-block-cases.mjs';
+process.on('uncaughtException',e=>{console.error(e.message,e.code||'');process.exit(1);});
 const db=await PGlite.create();
 const uuid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const [principal,a,b,monitor,inactive,student,outsider,program,series,legacy,course,lesson]=[1,2,3,4,5,6,7,100,101,102,200,201].map(uuid);
@@ -30,6 +33,8 @@ await db.exec(`create role authenticated;create role anon;create schema auth;
 const before=await db.query("select (select row_to_json(x) from episodes x) episode,(select row_to_json(x) from lesson_responses x) response,(select row_to_json(x) from lesson_assignments x) assignment,(select row_to_json(x) from lesson_completion_credits x) credit,(select row_to_json(x) from enrollments x) enrollment");
 const migration=fs.readdirSync('supabase/migrations').find(n=>n.endsWith('_authoring_foundation.sql'));
 await db.exec(fs.readFileSync('supabase/migrations/'+migration,'utf8'));
+const editorMigration=fs.readdirSync('supabase/migrations').find(n=>n.endsWith('_authoring_block_editor.sql'));
+if(editorMigration)await db.exec(fs.readFileSync('supabase/migrations/'+editorMigration,'utf8'));
 let checks=0;
 async function as(user,sql,params=[]){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user||'']);await db.exec('set role '+(user?'authenticated':'anon'));return (await db.query(sql,params)).rows;}
 const value=async(user,sql,params=[])=>Object.values((await as(user,sql,params))[0])[0];
@@ -119,6 +124,33 @@ await denied(()=>document(b,otherCourse),'42501');
 await db.exec('reset role');
 await denied(()=>db.query("update public.authoring_revisions set document='{}'::jsonb where item_id=$1",[lesson]),'55000');
 await denied(()=>db.query('delete from public.authoring_audit'),'55000');
+if(editorMigration){
+ const expected=loadProjectModule('src/lib/authoring-blocks.ts').blockValidationSchemas();
+ eq((await db.query('select authoring_private.block_schema() schema')).rows[0].schema,JSON.parse(JSON.stringify(expected)),'Browser and database use the same validation schema');
+ let index=10000;
+ for(const [type,data] of Object.entries(validBlockData)){
+  const doc={...lessonDoc,blocks:[{id:uuid(15000),type,title:'Exercise',instructions:'',data}]};
+  eq((await command(principal,'create',{id:uuid(++index),kind:'lesson',programId:program,document:doc})).revision,1,type+' data is accepted by the database');
+ }
+ for(const [name,type,data] of invalidBlockCases){
+  const doc={...lessonDoc,blocks:[{id:uuid(15000),type,title:name,instructions:'',data}]};
+  await denied(()=>command(principal,'create',{id:uuid(++index),kind:'lesson',programId:program,document:doc}),'22023');
+ }
+ const vocab={id:uuid(16000),type:'vocabulary',title:'Vocabulary',instructions:'',data:validBlockData.vocabulary};
+ const cards={id:uuid(16001),type:'flashcards',title:'Cards',instructions:'',data:{sourceBlockId:vocab.id,includeCumulative:true}};
+ await command(principal,'create',{id:uuid(++index),kind:'lesson',programId:program,document:{...lessonDoc,blocks:[vocab,cards]}});
+ await denied(()=>command(principal,'create',{id:uuid(++index),kind:'lesson',programId:program,document:{...lessonDoc,blocks:[cards]}}),'22023');
+ const refs=user=>value(user,'select public.authoring_references($1::jsonb)',[JSON.stringify([{id:lesson,revision:1},{id:lesson},{id:legacy}])]);
+ const rows=await refs(monitor);
+ eq(rows.length,3,'Active staff can resolve selected and pinned lesson metadata');
+ eq(rows.find(r=>r.id===lesson&&r.revision===1).title,lessonDoc.title,'Pinned reference title comes from the selected version');
+ eq(rows.find(r=>r.id===legacy).source,'legacy','Original lesson keeps its canonical identity');
+ eq(JSON.stringify(rows).includes('UNCHANGED ORIGINAL BODY'),false,'Reference metadata excludes lesson bodies');
+ eq(JSON.stringify(rows).includes('UNCHANGED STUDENT ANSWER'),false,'Reference metadata excludes student responses');
+ await denied(()=>refs(student),'42501');await denied(()=>refs(null),'42501');await denied(()=>refs(inactive),'42501');
+ await denied(()=>value(monitor,'select public.authoring_references($1::jsonb)',[JSON.stringify([{id:legacy,revision:0}])]),'22023');
+}
+await db.exec('reset role');
 const after=await db.query("select (select row_to_json(x) from episodes x) episode,(select row_to_json(x) from lesson_responses x) response,(select row_to_json(x) from lesson_assignments x) assignment,(select row_to_json(x) from lesson_completion_credits x) credit,(select row_to_json(x) from enrollments x) enrollment");
 eq(after.rows,before.rows,'Existing lessons, assignments, responses, credits and enrollments are unchanged');
 eq((await db.query("select count(*)::int n from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname like 'authoring_%' and c.relkind='r' and not c.relrowsecurity")).rows[0].n,0,'All authoring tables have RLS');

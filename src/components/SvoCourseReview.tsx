@@ -3,8 +3,8 @@ import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {browserClient} from '@/lib/supabase/browser';
 import {useSvoUnit,type SvoAttempt,type SvoKpi} from '@/hooks/useSvoUnit';
-import {SVO_REVIEWS,SVO_5_REVIEW_STEPS,newSvoReviewAnswers,reviewCompleteness,
- type SvoReviewAnswers} from '@/lib/svo-curriculum';
+import {SVO_5_REVIEW_STEPS,newSvoReviewAnswers,reviewCompleteness,
+ type SvoReviewAnswers,type SvoReview} from '@/lib/svo-curriculum';
 
 const descriptions=[
  'Read the original passage, then change details, words, people or time expressions while keeping correct grammar.',
@@ -13,10 +13,9 @@ const descriptions=[
  'Translate the source Express it+ paragraph into natural, accurate English.',
  'Write original sentences and reflect on what to practise before your teacher reviews the work.'
 ];
-export function SvoCourseReview({code,attempt=null,initialAnswers=null}:{
- code:string;attempt?:SvoAttempt|null;initialAnswers?:Partial<SvoReviewAnswers>|null;
+export function SvoCourseReview({code,review,attempt=null,initialAnswers=null}:{
+ code:string;review:SvoReview;attempt?:SvoAttempt|null;initialAnswers?:Partial<SvoReviewAnswers>|null;
 }){
- const review=SVO_REVIEWS[code];
  if(!review)return null;
  const defaults=newSvoReviewAnswers(review);
  const init:SvoReviewAnswers=initialAnswers?{

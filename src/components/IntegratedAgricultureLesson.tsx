@@ -28,7 +28,7 @@ function mimeFor(type:string){
  const mime=type.split(';')[0].trim().toLowerCase();
  return mime==='audio/mp4'?'audio/mp4':mime==='audio/mpeg'?'audio/mpeg':mime==='audio/wav'?'audio/wav':'audio/webm';
 }
-export function IntegratedAgricultureLesson({attempt,initialResponses,initialFiles,reviews,episodeCode,episodeTitle}:{attempt:Attempt;initialResponses:ResponseRow[];initialFiles:FileRow[];reviews:ReviewRow[];episodeCode:string;episodeTitle:string}){
+export function IntegratedAgricultureLesson({attempt,initialResponses,initialFiles,reviews,episodeCode,episodeTitle,readingTexts}:{attempt:Attempt;initialResponses:ResponseRow[];initialFiles:FileRow[];reviews:ReviewRow[];episodeCode:string;episodeTitle:string;readingTexts:Record<'A1'|'A2',string>}){
  const frame=useRef<HTMLIFrameElement|null>(null);
  const [ready,setReady]=useState(false);
  const [agroMedia,setAgroMedia]=useState<AgroMediaManifest>({});
@@ -191,7 +191,7 @@ export function IntegratedAgricultureLesson({attempt,initialResponses,initialFil
      <h1>My Place in Agriculture</h1>
      <span>Reading, vocabulary, substitution, word families, production and teacher feedback</span></div>
    </div>
-   <Agro101ReadingPlayer media={agroMedia} compact/>
+   <Agro101ReadingPlayer media={agroMedia} texts={readingTexts} compact/>
    <div className="agrs-embedded-task-heading" id="agro-activities"><h2>Now put the language to work</h2>
     <p>The following activities save to your assigned student account and can be submitted to your teacher.</p></div>
   </div>}

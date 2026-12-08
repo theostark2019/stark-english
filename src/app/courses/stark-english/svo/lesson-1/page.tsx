@@ -1,11 +1,11 @@
 export const dynamic='force-dynamic';
 import {redirect} from 'next/navigation';
-import {serverClient} from '@/lib/supabase/server';
+import {requireCourseContent} from '@/lib/learning-access';
+import {SVO_L01} from '@/lib/svo-lesson-data';
 import {SvoLessonOne} from '@/components/SvoLessonOne';
 
 export default async function SvoFirstLesson(){
- const sb=await serverClient();
- const {data:{user}}=await sb.auth.getUser();
+ const {sb,user}=await requireCourseContent('stark-english');
  // Students with an actual teacher assignment always use the persistent workspace.
  if(user){
   const {data:ep}=await sb.from('episodes').select('id').eq('code','SVO-L01').maybeSingle();
@@ -15,6 +15,6 @@ export default async function SvoFirstLesson(){
    if(assigned)redirect('/lessons/'+assigned.id);
   }
  }
- // Public preview: interactive exercises run, but no record or vocabulary KPI is created.
- return <SvoLessonOne/>;
+ // Authorized content practice preserves the original exercises without creating a student record.
+ return <SvoLessonOne content={SVO_L01}/>;
 }

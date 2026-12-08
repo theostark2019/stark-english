@@ -1,10 +1,10 @@
 'use client';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {browserClient} from '@/lib/supabase/browser';
 import {useSvoUnit,type SvoAttempt,type SvoKpi,type SvoWordRow} from '@/hooks/useSvoUnit';
-import {SVO_LESSONS,SVO_ALL_WORDS,SVO_10_STEPS,getSvoWords,lessonCompleteness,
- newSvoLessonAnswers,normalizeSvo,type SvoLessonAnswers} from '@/lib/svo-curriculum';
+import {SVO_10_STEPS,lessonCompleteness,
+ newSvoLessonAnswers,normalizeSvo,type SvoLessonAnswers,type SvoLesson,type SvoWord} from '@/lib/svo-curriculum';
 
 function termHighlight(value:string,terms:string[]){
  if(!terms.length)return <>{value}</>;
@@ -26,10 +26,9 @@ const help=[
  'Complete the sentences independently, then check your wording.',
  'Hear five source sentences and type what you understood.'
 ];
-export function SvoCourseLesson({code,attempt=null,initialAnswers=null}:{
- code:string;attempt?:SvoAttempt|null;initialAnswers?:Partial<SvoLessonAnswers>|null;
+export function SvoCourseLesson({code,lesson,words,allWords,attempt=null,initialAnswers=null}:{
+ code:string;lesson:SvoLesson;words:SvoWord[];allWords:Record<string,SvoWord>;attempt?:SvoAttempt|null;initialAnswers?:Partial<SvoLessonAnswers>|null;
 }){
- const lesson=SVO_LESSONS[code];
  if(!lesson)return null;
  const defaults=newSvoLessonAnswers(lesson);
  const init:SvoLessonAnswers=initialAnswers?{
@@ -46,7 +45,6 @@ export function SvoCourseLesson({code,attempt=null,initialAnswers=null}:{
   missing:(a)=>lessonCompleteness(lesson,a)});
  const answers=ctl.value;
  const step=answers.step;
- const words=useMemo(()=>getSvoWords(lesson),[code]);
  const [wordInfo,setWordInfo]=useState<Record<string,SvoWordRow>>({});
  const [kpi,setKpi]=useState<SvoKpi|null>(null);
  const [cardIndex,setCardIndex]=useState(0),[flipped,setFlipped]=useState(false);
@@ -68,7 +66,7 @@ export function SvoCourseLesson({code,attempt=null,initialAnswers=null}:{
  useEffect(()=>{void fetchWords()},[attempt?.id,code]);
  const selected=words.filter(w=>answers.unknown.includes(w.key));
  const carry=Object.values(wordInfo).filter(w=>w.status==='learning')
-  .map(w=>SVO_ALL_WORDS[w.word_key]).filter(Boolean);
+  .map(w=>allWords[w.word_key]).filter(Boolean);
  const deck=[...new Map([...selected,...carry].map(w=>[w.key,w])).values()]
   .filter(w=>wordInfo[w.key]?.status!=='mastered').slice(0,30);
  const active=deck[Math.min(cardIndex,deck.length-1)];

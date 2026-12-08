@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import {serverClient} from '@/lib/supabase/server';
+import {requireCourseContent} from '@/lib/learning-access';
 import {agroMediaManifest} from '@/lib/agro-media';
+import {AGRO_READING_TEXTS} from '@/lib/agro-reading-data';
 import {Agro101ReadingPlayer} from '@/components/Agro101ReadingPlayer';
 
 const steps=[
@@ -15,7 +16,7 @@ const steps=[
 ];
 export const dynamic='force-dynamic';
 export default async function Agro101Hub(){
- const sb=await serverClient();
+ const {sb}=await requireCourseContent('agroenglish');
  const [{data:{user}},mediaData,{data:episode}]=await Promise.all([
   sb.auth.getUser(),agroMediaManifest(sb),
   sb.from('episodes').select('id,code,title,level,minutes,status').eq('code','AGRO-A1-01').maybeSingle()
@@ -56,7 +57,7 @@ export default async function Agro101Hub(){
    <div><span className="agrs-hub-icon">◇</span><div><strong>A1 with A2 extension</strong><small>Simple and detailed versions</small></div></div>
    <div><span className="agrs-hub-icon">◎</span><div><strong>{status==='finalized'?'100%':'Not yet finalized'}</strong><small>Completion requires teacher feedback</small></div></div>
   </section>
-  <Agro101ReadingPlayer media={media}/>
+  <Agro101ReadingPlayer texts={AGRO_READING_TEXTS} media={media}/>
   <div className="agrs-lesson-layout" id="workflow">
    <aside className="agrs-hub-aside">
     <section className="agrs-hub-panel" id="field-notes">

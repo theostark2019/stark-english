@@ -1,10 +1,9 @@
 export const dynamic='force-dynamic';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
-import {serverClient} from '@/lib/supabase/server';
+import {requireCourseContent} from '@/lib/learning-access';
 export default async function Agro101ActivitiesPreview(){
- const sb=await serverClient();
- const {data:{user}}=await sb.auth.getUser();
+ const {sb,user}=await requireCourseContent('agroenglish');
  if(user){
   const {data:episode}=await sb.from('episodes').select('id').eq('code','AGRO-A1-01').maybeSingle();
   if(episode){

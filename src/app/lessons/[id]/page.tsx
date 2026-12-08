@@ -1,6 +1,9 @@
 export const dynamic='force-dynamic';
 import {notFound} from 'next/navigation';
 import {requireUser} from '@/lib/auth';
+import {requireCourseContent} from '@/lib/learning-access';
+import {isPortalSlug} from '@/lib/course-portals';
+import {getLessonContent} from '@/lib/lesson-content';
 import {LessonWorkspace} from '@/components/LessonWorkspace';
 export default async function Lesson({params}:{params:Promise<{id:string}>}){
  const {id}=await params;const {sb,user}=await requireUser();
@@ -15,6 +18,9 @@ export default async function Lesson({params}:{params:Promise<{id:string}>}){
   .eq('id',episode.series_id).maybeSingle():{data:null};
  const {data:course}=series?.course_id?await sb.from('courses').select('slug')
   .eq('id',series.course_id).maybeSingle():{data:null};
+ if(!episode||!course||!isPortalSlug(course.slug))notFound();
+ await requireCourseContent(course.slug);
+ const content=getLessonContent(episode.code);
  const attempt=attempts?.[0]||null;
  const [{data:responses},{data:files},{data:reviews}]=attempt?await Promise.all([
   sb.from('lesson_responses').select('activity_key,field_key,response').eq('attempt_id',attempt.id),
@@ -22,7 +28,7 @@ export default async function Lesson({params}:{params:Promise<{id:string}>}){
   sb.from('lesson_reviews').select('id,feedback,outcome,created_at,rubric_scores').eq('attempt_id',attempt.id).order('created_at')
  ]):[{data:[]},{data:[]},{data:[]}];
  return <LessonWorkspace key={id} assignment={assignment} studentId={user.id}
-  episode={episode} courseSlug={course?.slug||null} seriesName={series?.name||null}
+  content={content} episode={episode} courseSlug={course?.slug||null} seriesName={series?.name||null}
   seriesId={series?.id||null} initialAttempt={attempt} activities={activities||[]}
   responses={responses||[]} files={files||[]} reviews={reviews||[]}/>;
 }

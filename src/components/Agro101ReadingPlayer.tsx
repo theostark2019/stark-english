@@ -1,15 +1,15 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {AGRO_A1_TEXT,AGRO_A2_TEXT,type AgroMediaManifest} from '@/lib/agro-media';
+import type {AgroMediaManifest} from '@/lib/agro-media';
 type Level='A1'|'A2';
-export function Agro101ReadingPlayer({media,compact=false}:{media:AgroMediaManifest;compact?:boolean}){
+export function Agro101ReadingPlayer({media,texts,compact=false}:{media:AgroMediaManifest;texts:Record<Level,string>;compact?:boolean}){
  const [level,setLevel]=useState<Level>('A1');
  const [playing,setPlaying]=useState(false);
  const [speed,setSpeed]=useState(1);
  const [mediaError,setMediaError]=useState(false);
  const audioRef=useRef<HTMLAudioElement|null>(null);
  const voiceAvailable=typeof window!=='undefined'&&'speechSynthesis' in window;
- const text=level==='A1'?AGRO_A1_TEXT:AGRO_A2_TEXT;
+ const text=texts[level];
  const narration=level==='A1'?media['a1-audio']:media['a2-audio'];
  const photo=level==='A1'?(media['a1-coffee']||media['a1-farmwork']):
   (media['a2-mixed-farms']||media['a2-photo-story']);

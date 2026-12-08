@@ -1,24 +1,21 @@
 export const dynamic='force-dynamic';
 import {notFound} from 'next/navigation';
-import {requireUser} from '@/lib/auth';
+import {requireInternalCatalog} from '@/lib/learning-access';
+import {canReadCourse} from '@/lib/learning-access-policy';
 import {StreamingSeriesDetail,type StreamingSeriesEpisode} from '@/components/StreamingSeriesDetail';
 import {isPortalSlug} from '@/lib/course-portals';
 
 export default async function Series({params}:{params:Promise<{id:string}>}){
  const {id}=await params;
  if(!/^[0-9a-f-]{36}$/i.test(id))notFound();
- const {sb,user}=await requireUser();
- // Authorization remains enforced by the series/courses/episodes RLS policies:
- // enrolled students see their courses, and authorized teaching staff can inspect all.
- const {data:series}=await sb.from('series').select('id,course_id,name').eq('id',id).maybeSingle();
+ const {sb,user,access}=await requireInternalCatalog();
+ // This RPC returns metadata only. Cross-program discovery never grants episode SELECT.
+ const {data:series,error}=await sb.rpc('internal_series_catalog',{p_series:id});
+ if(error)throw new Error('Não foi possível carregar a série.');
  if(!series)notFound();
- const [{data:course},{data:episodes}]=await Promise.all([
-  sb.from('courses').select('id,slug,title').eq('id',series.course_id).maybeSingle(),
-  sb.from('episodes').select('id,code,title,level,status,minutes')
-   .eq('series_id',id).order('code')
- ]);
- if(!course||!isPortalSlug(course.slug))notFound();
- const visible=episodes||[];
+ if(!user||!isPortalSlug(series.courseSlug))notFound();
+ const slug=series.courseSlug;
+ const visible=(series.episodes||[]) as {id:string;code:string;title:string;level:string;status:string;minutes:number}[];
  const ids=visible.map(e=>e.id);
  const {data:assignments}=ids.length?await sb.from('lesson_assignments')
   .select('id,episode_id,created_at').eq('student_id',user.id).in('episode_id',ids)
@@ -43,5 +40,6 @@ export default async function Series({params}:{params:Promise<{id:string}>}){
    episode_status:e.status,episode_minutes:e.minutes,assignmentId,status
   };
  });
- return <StreamingSeriesDetail slug={course.slug} name={series.name} episodes={rows}/>;
+ return <StreamingSeriesDetail slug={slug} name={series.name} episodes={rows}
+  staff={access.staff} contentAccess={canReadCourse(access,slug)}/>;
 }

@@ -21,7 +21,7 @@ const defaultActivities:Activity[]=[
 function textParts(value:string){
  return value.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((s,i)=>s.startsWith('**')&&s.endsWith('**')?<strong key={i}>{s.slice(2,-2)}</strong>:s.startsWith('*')&&s.endsWith('*')?<em key={i}>{s.slice(1,-1)}</em>:s);
 }
-function MarkdownLesson({source,reveal}:{source:string;reveal:boolean}){
+export function MarkdownLesson({source,reveal}:{source:string;reveal:boolean}){
  const rows=source.split('\n');
  let hideNext=false;
  return <div className="unified-text">{rows.map((line,i)=>{

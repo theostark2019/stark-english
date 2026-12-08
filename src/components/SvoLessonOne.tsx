@@ -2,13 +2,12 @@
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {browserClient} from '@/lib/supabase/browser';
-import {SVO_L01,SVO_L01_STEPS,comparable,initialSvoAnswers,readyForSubmission,type SvoL01Answers} from '@/lib/svo-lesson-content';
+import {SVO_L01_STEPS,comparable,initialSvoAnswers,readyForSubmission,type SvoL01Answers,type SvoLessonDefinition,type SvoLexeme} from '@/lib/svo-lesson-content';
 
 type Attempt={id:string;student_id:string;assignment_id:string;status:string};
 type WordRow={word_key:string;status:'learning'|'mastered';correct_streak:number;reviews:number};
 type Kpi={weeklyTarget:number;selectedThisWeek:number;masteredThisWeek:number;learningTotal:number;masteredTotal:number};
-type Props={attempt?:Attempt|null;initialAnswers?:Partial<SvoL01Answers>|null};
-const words=SVO_L01.lexicon;
+type Props={content:SvoLessonDefinition;attempt?:Attempt|null;initialAnswers?:Partial<SvoL01Answers>|null};
 const stepHelp=[
  'Select words you cannot use confidently yet.',
  'Practice the words you selected. Try recalling before flipping.',
@@ -47,7 +46,7 @@ function speak(value:string,rate=.88){
  window.speechSynthesis.speak(v);
  return true;
 }
-function Highlight({value,unknown}:{value:string;unknown:string[]}){
+function Highlight({value,unknown,words}:{value:string;unknown:string[];words:SvoLexeme[]}){
  const items=unknown.map(k=>words.find(w=>w.key===k)?.en).filter((x):x is string=>Boolean(x)).sort((a,b)=>b.length-a.length);
  if(!items.length)return <>{value}</>;
  const phrase=items.map(w=>w.replace(/[^A-Za-z ]/g,'')).filter(Boolean).join('|');
@@ -55,7 +54,8 @@ function Highlight({value,unknown}:{value:string;unknown:string[]}){
  return <>{chunks.map((chunk,i)=>items.some(w=>comparable(w)===comparable(chunk))
   ?<mark className="svo-mark" key={i}>{chunk}</mark>:<span key={i}>{chunk}</span>)}</>;
 }
-export function SvoLessonOne({attempt=null,initialAnswers=null}:Props){
+export function SvoLessonOne({content,attempt=null,initialAnswers=null}:Props){
+ const words=content.lexicon;
  const [answers,setAnswers]=useState<SvoL01Answers>(()=>normalizeAnswers(initialAnswers));
  const [wordState,setWordState]=useState<Record<string,WordRow>>({});
  const [kpi,setKpi]=useState<Kpi|null>(null);
@@ -216,15 +216,15 @@ export function SvoLessonOne({attempt=null,initialAnswers=null}:Props){
     </div>}
     {step===2&&<div className="svo-panel">
      <div className="svo-section-head"><strong>In context · source sentences</strong><small>Highlighted words need attention</small></div>
-     {SVO_L01.contexts.map((line,i)=><div className="svo-example" key={i}>
-      <small>{String(i+1).padStart(2,'0')}</small><p><Highlight value={line} unknown={answers.unknown}/></p>
+     {content.contexts.map((line,i)=><div className="svo-example" key={i}>
+      <small>{String(i+1).padStart(2,'0')}</small><p><Highlight words={words} value={line} unknown={answers.unknown}/></p>
       <button onClick={()=>play(line)} aria-label={'Play example '+(i+1)}>▶</button></div>)}
      <details className="svo-details"><summary>Additional examples for each vocabulary item</summary>
-      {words.map(w=><div key={w.key}><b>{w.en}</b> · <Highlight value={w.example} unknown={answers.unknown}/></div>)}</details>
+      {words.map(w=><div key={w.key}><b>{w.en}</b> · <Highlight words={words} value={w.example} unknown={answers.unknown}/></div>)}</details>
     </div>}
     {step===3&&<div className="svo-panel">
      <p className="svo-source">EXPRESS IT · 7 ORIGINAL TRANSLATION PROMPTS · BOOK P.10</p>
-     {SVO_L01.translations.map((q,i)=><div className="svo-task" key={i}>
+     {content.translations.map((q,i)=><div className="svo-task" key={i}>
       <label htmlFor={'svo-tr-'+i}>{i+1}. {q.pt}</label>
       <textarea id={'svo-tr-'+i} rows={2} disabled={!editable} value={answers.translations[i]}
        placeholder="Your translation in English…"
@@ -271,7 +271,7 @@ export function SvoLessonOne({attempt=null,initialAnswers=null}:Props){
     </div>}
     {step===6&&<div className="svo-panel">
      <p className="svo-note">Learn useful combinations as complete chunks, not isolated words.</p>
-     {SVO_L01.chunks.map((c,i)=><div className="svo-chunk" key={c.en}>
+     {content.chunks.map((c,i)=><div className="svo-chunk" key={c.en}>
       <div><strong>{c.en}</strong>{chunkMeanings[i]&&<small>{c.pt}</small>}</div>
       <button onClick={()=>play(c.en)}>▶</button>
       <button onClick={()=>setChunkMeanings(x=>({...x,[i]:!x[i]}))}>{chunkMeanings[i]?'Hide':'Meaning'}</button>
@@ -280,7 +280,7 @@ export function SvoLessonOne({attempt=null,initialAnswers=null}:Props){
     </div>}
     {step===7&&<div className="svo-panel">
      <p className="svo-source">IMMEDIATE PRACTICE · CHOOSE THE BEST OPTION</p>
-     {SVO_L01.practiceQuestions.map((q,i)=>{
+     {content.practiceQuestions.map((q,i)=>{
       const answer=answers.practiceChoice[String(i)];
       return <div className="svo-choice" key={i}><strong>{i+1}. {q.prompt}</strong>
        <div>{q.choices.map((choice,j)=><button key={choice} disabled={!editable}
@@ -293,7 +293,7 @@ export function SvoLessonOne({attempt=null,initialAnswers=null}:Props){
     </div>}
     {step===8&&<div className="svo-panel">
      <p className="svo-source">IMMEDIATE PRACTICE · COMPLETE THE SENTENCES</p>
-     {SVO_L01.practiceGaps.map((q,i)=>{
+     {content.practiceGaps.map((q,i)=>{
       const value=answers.practiceGap[i]||'',right=comparable(value)===comparable(q.answer);
       return <div className="svo-gap" key={i}><label>{i+1}. {q.prompt}
        <input disabled={!editable} value={value} placeholder={q.hint} onChange={e=>
@@ -307,7 +307,7 @@ export function SvoLessonOne({attempt=null,initialAnswers=null}:Props){
     {step===9&&<div className="svo-panel">
      <p className="svo-source">FINAL ACTIVITY · DICTATION · 5 SENTENCES</p>
      <p className="svo-note">Listen and write down exactly what you hear. Use Slow when needed.</p>
-     {SVO_L01.dictation.map((line,i)=>{
+     {content.dictation.map((line,i)=>{
       const value=answers.dictation[i]||'',right=comparable(value)===comparable(line);
       return <div className="svo-dict" key={i}>
        <div><strong>Sentence {i+1} / 5</strong><button onClick={()=>play(line)}>▶ Play</button>

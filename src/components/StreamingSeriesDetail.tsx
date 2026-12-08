@@ -25,7 +25,7 @@ function statusName(s:string){
  if(s==='assigned')return 'Ready to start';
  return 'Not assigned';
 }
-export function StreamingSeriesDetail({slug,name,episodes}:{slug:PortalSlug;name:string;episodes:StreamingSeriesEpisode[]}){
+export function StreamingSeriesDetail({slug,name,episodes,staff=false,contentAccess=false}:{slug:PortalSlug;name:string;episodes:StreamingSeriesEpisode[];staff?:boolean;contentAccess?:boolean}){
  const theme=visual[slug],n=episodes.length;
  const completed=episodes.filter(e=>e.status==='finalized').length;
  const percent=n?Math.round(completed/n*100):0;
@@ -40,6 +40,10 @@ export function StreamingSeriesDetail({slug,name,episodes}:{slug:PortalSlug;name
     <Link href={'/courses/'+slug}>← {PORTALS[slug].label}</Link><span>/</span>
     <Link href={'/courses/'+slug+'#series'}>Series</Link><span>/</span><span>{name}</span>
    </nav>
+   {(staff||!contentAccess)&&<section className="stream-course-panel" role="status"><p>{staff?
+    'Consulta da equipe: todos os conteúdos estão disponíveis, sem gerar progresso de aluno.':
+    'Você está explorando o catálogo. As aulas completas são liberadas somente nos cursos contratados.'}</p>
+    {!contentAccess&&<Link href={'/courses/'+slug+'#escolher-curso'}>Solicitar matrícula neste curso →</Link>}</section>}
    <section className="scd-feature">
     <div className="scd-feature-ambient" aria-hidden="true"/>
     <div className="scd-feature-copy">
@@ -106,8 +110,8 @@ export function StreamingSeriesDetail({slug,name,episodes}:{slug:PortalSlug;name
        <small>{n} episodes · {durationLabel(estimated)} estimated</small></div>
        <div className="scd-chapter-count">{completed} / {n}<span>complete</span></div></div>
        <div className="scd-episode-list">{episodes.map((e,i)=>{
-        const available=e.episode_status==='published';
-        const actionable=available&&!!e.assignmentId;
+        const available=staff||e.episode_status==='published';
+        const actionable=available&&contentAccess;
         return <article key={e.episode_id} className={'scd-episode'+(e.status==='finalized'?' scd-unit-completed':'')}>
          <div className="scd-episode-thumb"><span>{i===0?'PREMIERE':'EPISODE'}</span>
           <strong>{String(i+1).padStart(2,'0')}</strong><small>{e.episode_level}</small></div>
@@ -118,8 +122,8 @@ export function StreamingSeriesDetail({slug,name,episodes}:{slug:PortalSlug;name
           <div className={'scd-episode-status '+(e.status==='finalized'?'status-complete':'status-locked')}>
            {e.status==='finalized'?'✓':'○'} {statusName(e.status)}</div></div>
          <div className="scd-episode-actions">{actionable?
-          <Link className="scd-episode-watch" href={'/lessons/'+e.assignmentId}>▶ {e.status==='finalized'?'Review':e.status==='draft'?'Continue':'Open'}</Link>:
-          <span className="scd-episode-unavailable">{available?'Awaiting assignment':'Coming later'}</span>}</div>
+          <Link className="scd-episode-watch" href={e.assignmentId&&!staff?'/lessons/'+e.assignmentId:'/episodes/'+e.episode_id}>▶ {staff?'Consultar conteúdo':e.assignmentId?(e.status==='finalized'?'Review':e.status==='draft'?'Continue':'Open'):'Conhecer aula'}</Link>:
+          <span className="scd-episode-unavailable">{available?'Matrícula necessária':'Coming later'}</span>}</div>
         </article>;
        })}</div></section>
      </section>

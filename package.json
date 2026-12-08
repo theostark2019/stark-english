@@ -12,7 +12,9 @@
     "test:dashboard": "node scripts/test-student-dashboard.mjs",
     "test:teacher": "node scripts/test-teacher-dashboard.mjs",
     "test:teacher:security": "node scripts/test-teacher-security.mjs",
-    "test:teacher:actions": "node scripts/test-teacher-actions.mjs"
+    "test:teacher:actions": "node scripts/test-teacher-actions.mjs",
+    "test:access": "node scripts/test-course-access-security.mjs",
+    "test:content:delivery": "node scripts/test-course-content-delivery.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.6.1",

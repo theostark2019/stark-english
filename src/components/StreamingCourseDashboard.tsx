@@ -23,8 +23,8 @@ function statusLabel(v:string){
  return 'Pronta para começar';
 }
 
-type Props={slug:PortalSlug;course:CoursePreview;status:CourseStatus;learning:StreamLearning|null;query:string;starkCatalog?:StarkCatalogCollection[]};
-export function StreamingCourseDashboard({slug,course,status,learning,query,starkCatalog=[]}:Props){
+type Props={slug:PortalSlug;course:CoursePreview;status:CourseStatus;learning:StreamLearning|null;query:string;starkCatalog?:StarkCatalogCollection[];staff?:boolean;seriesIds?:Record<string,string>;contentRequired?:boolean};
+export function StreamingCourseDashboard({slug,course,status,learning,query,starkCatalog=[],staff=false,seriesIds={},contentRequired=false}:Props){
  const d=PORTALS[slug],enrolled=Boolean(learning?.enrolled);
  const starkItems=(kind:StarkCatalogKind)=>starkCatalog.filter(c=>c.kind===kind&&
   (!query||[c.title,c.cefr,c.description].join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase())));
@@ -34,7 +34,7 @@ export function StreamingCourseDashboard({slug,course,status,learning,query,star
   title:s.name,description:s.published
    ?s.published+' publicado(s) · '+s.count+' episódios'
    :s.count+' episódios em preparação',
-  seriesId:learning?.seriesIds[s.name]||null,level:s.levels.join(' · ')||'CEFR',
+  seriesId:seriesIds[s.name]||learning?.seriesIds[s.name]||null,level:s.levels.join(' · ')||'CEFR',
   published:s.published,count:s.count,index:i,planned:false
  })):d.paths.map((x,i)=>({title:x.title,description:x.description,
   seriesId:null,level:'CEFR',published:0,count:0,index:i,planned:true
@@ -80,12 +80,19 @@ export function StreamingCourseDashboard({slug,course,status,learning,query,star
      <button type="submit" aria-label="Buscar">↵</button>
     </form>
     <Link href="/courses" className="stream-course-switch">4 cursos ↗</Link>
-    <Link href={enrolled?'/dashboard':'/login'} className="stream-course-avatar" aria-label="Meu perfil">
+    <Link href="/dashboard" className="stream-course-avatar" aria-label="Meu perfil">
      {enrolled&&learning?.studentFirstName?learning.studentFirstName.slice(0,2).toUpperCase():'✦'}</Link>
    </div>
   </header>
+  {(staff||!enrolled)&&<section className="stream-course-panel" role="status">
+   <h2>{staff?'Acesso da equipe':'Conheça este programa'}</h2>
+   <p>{staff?'Você pode consultar todos os cursos e conteúdos. Esta consulta não gera progresso de aluno.':
+    contentRequired?'Esta aula pertence a um curso que você ainda não contratou. Você pode explorar o catálogo e solicitar sua matrícula.':
+    'Sua matrícula permite explorar este catálogo. As aulas completas são liberadas apenas nos cursos contratados.'}</p>
+   {!staff&&<a href="#escolher-curso">Solicitar matrícula neste curso →</a>}
+  </section>}
   <section className="stream-course-kpis" aria-label="Indicadores de aprendizagem">
-   {stats.map((s,i)=><div className="stream-course-kpi" key={s.title}>
+   {!staff&&stats.map((s,i)=><div className="stream-course-kpi" key={s.title}>
     <span className="stream-course-kpi-icon" aria-hidden="true">{s.icon}</span>
     <div className="stream-course-kpi-body"><h2>{s.title}</h2><strong>{s.value}</strong><p>{s.hint}</p></div>
     <span className={'stream-course-stat-glyph stat-'+i} aria-hidden="true">{s.graph}</span>
@@ -99,7 +106,7 @@ export function StreamingCourseDashboard({slug,course,status,learning,query,star
       <CourseArtwork slug={slug} variant={i}/><span className="stream-course-suggestion-text">
        <small>{s.label}</small><strong>{s.title}</strong><em>{s.sub}</em></span><span className="stream-course-tiny-play">▶</span></Link>):
       <p className="stream-course-empty">Nenhum conteúdo corresponde à busca.</p>}
-     <div className="stream-course-side-note">✧ {enrolled?'Continue suas atividades para receber feedback do professor.':'Explore as séries. As atividades dependem de matrícula e atribuição.'}</div>
+     <div className="stream-course-side-note">✧ {staff?'Abra as séries para consultar suas aulas e materiais.':enrolled?'Continue suas atividades para receber feedback do professor.':'Explore as séries. As aulas completas dependem da matrícula neste curso.'}</div>
     </section>
    </aside>
    <div className="stream-course-center">
@@ -112,9 +119,9 @@ export function StreamingCourseDashboard({slug,course,status,learning,query,star
         <small>Série · {x.level}</small><strong>{x.title}</strong><em>{statusLabel(x.status)}</em>
        </span><span className="stream-course-tiny-play">▶</span></Link>)}
      </div>:<div className="stream-course-empty stream-course-continue-empty"><span className="stream-course-empty-icon">◌</span>
-      <div><strong>{enrolled?completed.length?'Aulas atribuídas concluídas':'Sua próxima aula aparecerá aqui':'Seu espaço de aprendizagem'}</strong>
-       <p>{enrolled?'As aulas liberadas pelo professor aparecem aqui.':'Após matrícula e atribuição, você poderá continuar suas atividades neste painel.'}</p></div>
-      {!enrolled&&<a href="#escolher-curso">Escolher curso ↗</a>}</div>}
+      <div><strong>{staff?'Consulte os conteúdos do curso':enrolled?completed.length?'Aulas atribuídas concluídas':'Sua próxima aula aparecerá aqui':'Seu espaço de aprendizagem'}</strong>
+       <p>{staff?'Abra uma série para consultar as aulas, sem matrícula ou atribuição.':enrolled?'As aulas liberadas pelo professor aparecem aqui.':'Após matrícula e atribuição, você poderá continuar suas atividades neste painel.'}</p></div>
+      {staff?<a href="#series">Consultar séries ↗</a>:!enrolled&&<a href="#escolher-curso">Escolher curso ↗</a>}</div>}
     </section>
     <section className="stream-course-panel stream-course-library" id="series">
      <div className="stream-course-panel-heading"><h2><span className="stream-course-heading-icon">▣</span> Séries</h2>
@@ -182,6 +189,7 @@ export function StreamingCourseDashboard({slug,course,status,learning,query,star
       <p>✓ SEU CURSO</p><strong>{course.title}</strong>
       <span>{learning?.assigned||0} aulas atribuídas · {completed.length} finalizadas</span>
       <Link href="/courses">Conheça os outros cursos ↗</Link></section>:
+      staff?<section className="stream-course-panel"><strong>Consulta da equipe</strong><p>Conteúdos disponíveis sem matrícula ou atribuição.</p></section>:
       <CourseChooseButton course={course} status={status}/>}
     </div>
    </aside>

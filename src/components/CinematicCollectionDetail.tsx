@@ -29,9 +29,9 @@ function ProgressRing({percent}:{percent:number}){
   <div><strong>{percent}%</strong><span>COMPLETE</span></div>
  </div>;
 }
-function unitLink(slug:string,u:StarkCatalogUnit,record:CollectionUnitProgress|null){
+function unitLink(slug:string,u:StarkCatalogUnit,record:CollectionUnitProgress|null,episodeIds:Record<string,string>){
  if(record?.assignmentId)return '/lessons/'+record.assignmentId;
- if(slug!=='svo')return null;
+ if(slug!=='svo')return episodeIds[u.code]?'/episodes/'+episodeIds[u.code]:null;
  return u.code==='SVO-L01'?'/courses/stark-english/svo/lesson-1':
    '/courses/stark-english/svo/'+u.code;
 }
@@ -49,8 +49,8 @@ function featureName(c:StarkCollectionDetail){
  return c.description.toUpperCase();
 }
 export function CinematicCollectionDetail({
- c,progress,sources
-}:{c:StarkCollectionDetail;progress:CollectionProgress;sources:StarkCatalogSource[]}){
+ c,progress,sources,canReadContent=true,staff=false,episodeIds={}
+}:{c:StarkCollectionDetail;progress:CollectionProgress;sources:StarkCatalogSource[];canReadContent?:boolean;staff?:boolean;episodeIds?:Record<string,string>}){
  const unitStatuses=new Map((progress.units||[]).map(x=>[x.code,x]));
  const units=c.units||[],total=progress.totalUnits||units.length;
  const done=progress.enrolled?progress.completedUnits:0;
@@ -62,10 +62,10 @@ export function CinematicCollectionDetail({
   return p?.assignmentId&&p.status!=='completed';
  });
  const allDone=total>0&&done===total;
- const featureHref=next?unitLink(c.slug,next,unitStatuses.get(next.code)||null):
-  c.slug==='svo'?'/courses/stark-english/svo/lesson-1':'#episodes';
+ const featureHref=next?unitLink(c.slug,next,unitStatuses.get(next.code)||null,episodeIds):
+  c.slug==='svo'&&canReadContent?'/courses/stark-english/svo/lesson-1':'#episodes';
  const buttonText=next?'▶ '+(unitStatuses.get(next.code)?.status==='in_progress'?'Continue lesson':'Open assigned lesson'):
-  allDone?'✓ Review your episodes':c.slug==='svo'?'▶ Preview Episode 1':'Browse the curriculum';
+  allDone?'✓ Review your episodes':c.slug==='svo'&&canReadContent?'▶ Open Episode 1':'Browse the curriculum';
  const grouping=new Map<number,StarkCatalogUnit[]>();
  for(const u of units){
   const key=u.block||1;
@@ -73,7 +73,7 @@ export function CinematicCollectionDetail({
  }
  const sourceMap=new Map(sources.map(s=>[s.code,s]));
  const chapterGroups=[...grouping].sort((a,b)=>a[0]-b[0]);
- const ctaIsPreview=!next&&c.slug==='svo';
+ const ctaIsPreview=!next&&c.slug==='svo'&&canReadContent;
  const oneLine=(c.slug==='svo'?'15 lessons · 5 reviews · 5 chapters':
   c.slug==='dvc'?'30 lessons · 10 reviews':c.expectedLessons?c.expectedLessons+' proposed lessons':'Curated learning experience');
  return <main className="scd-page">
@@ -101,9 +101,9 @@ export function CinematicCollectionDetail({
       <Link className="scd-play" href={featureHref||'#episodes'}>{buttonText}</Link>
       <Link className="scd-secondary-action" href="#episodes">View episodes ↓</Link>
      </div>
-     {ctaIsPreview&&<small className="scd-preview-note">Preview only. Your teacher must assign an episode for progress to be saved.</small>}
-     {!progress.enrolled&&<small className="scd-preview-note">
-      {progress.signedIn?'Progress and self-checks are saved for enrolled Stark English students.':
+     {ctaIsPreview&&<small className="scd-preview-note">Content practice. Teacher assignments save student progress.</small>}
+     {!progress.enrolled&&<small className="scd-preview-note">{staff?'Consulta da equipe: acesso completo aos conteúdos. ':!canReadContent?'Catálogo interno: contrate este curso para abrir suas aulas. ':''}
+      {staff?null:progress.signedIn?'Progress and self-checks are saved for enrolled Stark English students.':
       <> <Link href="/login">Sign in</Link> to see your personal completion data.</>}
      </small>}
     </div>
@@ -168,7 +168,7 @@ export function CinematicCollectionDetail({
         <div className="scd-episode-list">{group.map((u,index)=>{
          const unit=unitStatuses.get(u.code)||null;
          const status=progress.enrolled?(unit?.status||'not_assigned'):'not_assigned';
-         const href=unitLink(c.slug,u,unit);
+         const href=canReadContent?unitLink(c.slug,u,unit,episodeIds):null;
          const titled=u.workingTitle;
          const watchLabel=status==='completed'?'Review':
           status==='in_progress'?'Continue':
@@ -199,7 +199,7 @@ export function CinematicCollectionDetail({
           <div className="scd-episode-actions">
            {href?<Link href={href} className={unit?.assignmentId?'scd-episode-watch':'scd-episode-preview'}>
             <span aria-hidden="true">▶</span> {watchLabel}</Link>:
-            <span className="scd-episode-unavailable">Coming later</span>}
+            <span className="scd-episode-unavailable">{canReadContent?'Coming later':'Matrícula necessária'}</span>}
           </div>
          </article>;
         })}</div>

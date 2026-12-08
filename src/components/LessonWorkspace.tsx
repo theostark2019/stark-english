@@ -5,18 +5,18 @@ import {StudentSubmission} from '@/components/StudentSubmission';
 import {IntegratedAgricultureLesson} from '@/components/IntegratedAgricultureLesson';
 import {SvoLessonOne} from '@/components/SvoLessonOne';
 import type {SvoL01Answers} from '@/lib/svo-lesson-content';
-import {SVO_LESSONS,SVO_REVIEWS,type SvoLessonAnswers,type SvoReviewAnswers} from '@/lib/svo-curriculum';
+import type {SvoLessonAnswers,SvoReviewAnswers} from '@/lib/svo-curriculum';
 import {SvoCourseLesson} from '@/components/SvoCourseLesson';
 import {SvoCourseReview} from '@/components/SvoCourseReview';
 import {StreamingLessonFrame} from '@/components/StreamingLessonFrame';
 import {isPortalSlug} from '@/lib/course-portals';
-import {agroEpisode} from '@/lib/agro02';
+import type {LessonContent} from '@/lib/lesson-content-types';
 import {Agro02Lesson,type AgroAnswers} from '@/components/Agro02Lesson';
 type Attempt={id:string;assignment_id:string;student_id:string;episode_id:string;status:string};
 type Activity={activity_key:string;activity_type:string;position:number;config:Record<string,unknown>};
 type Episode={title:string;code:string;level:string;description?:string;lesson_body?:string};
 
-export function LessonWorkspace({assignment,studentId,episode,courseSlug,seriesName,seriesId,initialAttempt,activities,responses,files,reviews}:{assignment:{id:string;episode_id:string};studentId:string;episode:Episode|null;courseSlug:string|null;seriesName:string|null;seriesId:string|null;initialAttempt:Attempt|null;activities:Activity[];responses:any[];files:any[];reviews:any[]}){
+export function LessonWorkspace({assignment,studentId,episode,courseSlug,seriesName,seriesId,initialAttempt,activities,responses,files,reviews,content}:{assignment:{id:string;episode_id:string};studentId:string;episode:Episode|null;courseSlug:string|null;seriesName:string|null;seriesId:string|null;initialAttempt:Attempt|null;activities:Activity[];responses:any[];files:any[];reviews:any[];content:LessonContent}){
  const [attempt,setAttempt]=useState(initialAttempt);
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState('');
@@ -36,25 +36,25 @@ export function LessonWorkspace({assignment,studentId,episode,courseSlug,seriesN
   started.current=true;
   void start();
  },[initialAttempt]);
- const agro=episode?.code?agroEpisode(episode.code):undefined;
+ const agro=content.agro;
  if(attempt&&agro){
   const saved=responses.find((r:any)=>r.activity_key==='agro02'&&r.field_key==='portfolio');
   return <Agro02Lesson key={attempt.id} episode={agro} attempt={attempt}
    initialAnswers={saved?.response?.value as Partial<AgroAnswers>|undefined} initialFiles={files} reviews={reviews}/>;
  }
- if(attempt&&episode?.code&&SVO_LESSONS[episode.code]){
+ if(attempt&&episode?.code&&content.svoLesson){
   const record=responses.find((row:any)=>row.activity_key==='svo_course'&&row.field_key==='portfolio');
-  return <SvoCourseLesson code={episode.code} attempt={attempt}
+  return <SvoCourseLesson lesson={content.svoLesson} words={content.svoWords||[]} allWords={content.svoAllWords||{}} code={episode.code} attempt={attempt}
    initialAnswers={(record?.response?.value||null) as Partial<SvoLessonAnswers>|null}/>;
  }
- if(attempt&&episode?.code&&SVO_REVIEWS[episode.code]){
+ if(attempt&&episode?.code&&content.svoReview){
   const record=responses.find((row:any)=>row.activity_key==='svo_review'&&row.field_key==='portfolio');
-  return <SvoCourseReview code={episode.code} attempt={attempt}
+  return <SvoCourseReview review={content.svoReview} code={episode.code} attempt={attempt}
    initialAnswers={(record?.response?.value||null) as Partial<SvoReviewAnswers>|null}/>;
  }
- if(attempt&&episode?.code==='SVO-L01'){
+ if(attempt&&content.svoFirst){
   const record=responses.find((row:any)=>row.activity_key==='svo_l01'&&row.field_key==='portfolio');
-  return <SvoLessonOne attempt={attempt} initialAnswers={(record?.response?.value||null) as Partial<SvoL01Answers>|null}/>;
+  return <SvoLessonOne content={content.svoFirst} attempt={attempt} initialAnswers={(record?.response?.value||null) as Partial<SvoL01Answers>|null}/>;
  }
  const wrap=(node:React.ReactNode)=>{
   if(!episode||!courseSlug||!isPortalSlug(courseSlug))return node;
@@ -62,8 +62,8 @@ export function LessonWorkspace({assignment,studentId,episode,courseSlug,seriesN
     level={episode.level} seriesName={seriesName||'Series'} seriesId={seriesId}
     status={attempt?.status||'draft'}>{node}</StreamingLessonFrame>;
  };
- if(attempt&&(episode?.code==='AGRO-A1-01'||episode?.code==='AGRO-A1-02'))
-  return wrap(<IntegratedAgricultureLesson attempt={attempt} episodeCode={episode.code}
+ if(attempt&&episode&&content.agroReading)
+  return wrap(<IntegratedAgricultureLesson readingTexts={content.agroReading} attempt={attempt} episodeCode={episode.code}
    episodeTitle={episode.title} initialResponses={responses} initialFiles={files} reviews={reviews}/>);
  if(attempt)return wrap(<StudentSubmission attempt={attempt} episode={episode} activities={activities}
   initialResponses={responses} initialFiles={files} reviews={reviews}/>);

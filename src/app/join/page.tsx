@@ -8,7 +8,7 @@ export default function Join(){
  const [mode,setMode]=useState<'create'|'login'>('create');
  const [name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState('');
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState(false);
- const [outcome,setOutcome]=useState<'none'|'pending_approval'|'enrolled'>('none');
+ const [outcome,setOutcome]=useState<'none'|'pending_approval'|'linked'>('none');
  useEffect(()=>{
   const t=new URLSearchParams(location.hash.substring(1)).get('invite')||'';
   setToken(/^[a-f0-9]{64}$/.test(t)?t:'');
@@ -25,8 +25,8 @@ export default function Join(){
   setBusy(false);
   if(e){setError(true);setMessage(e.message);return;}
   setError(false);
-  setOutcome(data.status==='enrolled'?'enrolled':'pending_approval');
-  setMessage(data.status==='enrolled'?'Sua conta foi vinculada ao curso e ao professor.':
+  setOutcome(data.status==='linked'?'linked':'pending_approval');
+  setMessage(data.status==='linked'?'Sua conta foi vinculada à ficha e ao professor. O acesso às aulas depende da confirmação manual do pagamento ou liberação do Principal.':
    'Cadastro recebido. Aguarde a confirmação de identidade pela escola.');
  }
  async function submit(e:React.FormEvent){
@@ -57,8 +57,8 @@ export default function Join(){
    <p>Crie seu acesso para estudar com seu professor e acompanhar seus objetivos, tarefas e atividades.</p>
    {!token?<div className="student-invite-invalid"><strong>Link pessoal ausente ou inválido.</strong>
      <p>Peça à Stark English um convite individual. Não é possível vincular uma ficha apenas pelo nome.</p>
-   </div>:outcome==='enrolled'?<div className="personal-invite-success"><h2>✓ Conta vinculada</h2>
-      <p>Seu curso e seu professor já estão disponíveis.</p><Link href="/dashboard">Abrir meu curso →</Link>
+   </div>:outcome==='linked'?<div className="personal-invite-success"><h2>✓ Conta vinculada</h2>
+      <p>Sua ficha e seu professor estão vinculados. As aulas serão liberadas após a conferência do pagamento ou autorização do Principal.</p><Link href="/dashboard">Abrir meu dashboard →</Link>
     </div>:outcome==='pending_approval'?<div className="personal-invite-success"><h2>✓ Cadastro recebido</h2>
       <p>Seu professor confirmará sua identidade antes de liberar as atividades.</p>
       <Link href="/courses">Conhecer os quatro portais →</Link>

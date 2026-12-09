@@ -14,9 +14,9 @@ export async function requireTeacher(){
 }
 export async function requireAdmin(){
  const {sb,user}=await requireUser();
- const {data:profile}=await sb.from('profiles').select('role').eq('id',user.id).maybeSingle();
- if(profile?.role!=='admin') redirect('/dashboard');
- return {sb,user};
+ const {data:staff}=await sb.from('staff_profiles').select('hierarchy,active').eq('user_id',user.id).maybeSingle();
+ if(!staff?.active||staff.hierarchy!=='Principal') redirect('/dashboard');
+ return {sb,user,staff};
 }
 
 export async function requireSupervisor(){

@@ -3,6 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "scripts": {
+    "test:beta": "node scripts/test-beta.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

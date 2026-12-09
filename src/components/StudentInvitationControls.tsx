@@ -47,7 +47,7 @@ export function StudentInvitationControls({studentId,studentName,linkedStudentId
   });
   setBusy(false);
   if(err){setError(true);setMessage('Falha ao concluir: '+err.message);return;}
-  setError(false);setMessage(approve?'Identidade confirmada. Conta, curso, professor e ficha pedagógica vinculados.':'Solicitação recusada. Você pode emitir um novo convite.');
+  setError(false);setMessage(approve?'Identidade confirmada. Conta, professor e ficha pedagógica vinculados. As aulas aguardam confirmação manual do pagamento ou liberação do Principal.':'Solicitação recusada. Você pode emitir um novo convite.');
   router.refresh();
  }
  async function revoke(){
@@ -90,7 +90,7 @@ export function StudentInvitationControls({studentId,studentName,linkedStudentId
       <label className="supervision-check"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>
         Confirmei a identidade do aluno por outro canal</label>
       <div className="student-invite-actions">
-       <button type="button" disabled={!checked||busy} onClick={()=>void decide(true)}>Aprovar e criar matrícula</button>
+       <button type="button" disabled={!checked||busy} onClick={()=>void decide(true)}>Confirmar identidade e vincular ficha</button>
        <button type="button" disabled={busy} className="secondary" onClick={()=>void decide(false)}>Recusar</button>
       </div>
     </div>}

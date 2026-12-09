@@ -1,0 +1,16 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import Link from 'next/link';
+import {BetaWorkspace} from './BetaWorkspace';
+import {applyBetaDemo,betaDemoData,BETA_DEMO_KEY,newBetaDemoStore,validBetaDemoStore,type BetaDemoQuery,type BetaDemoStore} from '@/lib/beta-demo';
+export function BetaDemo({query,now}:{query:BetaDemoQuery;now:string}){
+ const [state,setState]=useState(()=>newBetaDemoStore(now)),[ready,setReady]=useState(false),[feedback,setFeedback]=useState(''),[reset,setReset]=useState(0);const current=useRef(state);
+ useEffect(()=>{try{const saved=sessionStorage.getItem(BETA_DEMO_KEY);if(saved&&saved.length<=2000000){const value:unknown=JSON.parse(saved);if(validBetaDemoStore(value)){current.current=value;setState(value);}else setFeedback('O exemplo salvo estava incompleto e foi restaurado.');}}catch{setFeedback('A demonstração está disponível; a persistência nesta aba pode estar desativada.');}setReady(true);},[]);
+ function persist(next:BetaDemoStore){current.current=next;setState(next);try{sessionStorage.setItem(BETA_DEMO_KEY,JSON.stringify(next));}catch{setFeedback('Alteração aplicada nesta página. O navegador não permitiu guardar o exemplo ao navegar.');}}
+ async function command(action:string,payload:Record<string,unknown>){persist(applyBetaDemo(current.current,action,payload,new Date().toISOString()));setFeedback(action==='demo_link_account'?'Conta fictícia vinculada. Você pode testar a etapa Ganho com uma oferta de exemplo.':action==='save_lead'&&payload.stage==='won'?'Venda simulada: matrícula pendente, aguardando conferência do pagamento. Nenhuma aula real foi liberada.':'Alteração salva nesta demonstração.');}
+ function restore(){persist(newBetaDemoStore(new Date().toISOString()));setReset(n=>n+1);setFeedback('Demonstração restaurada.');}
+ if(!ready)return <main className="beta-demo-loading"><p className="beta-eyebrow">STARK LEARNING · DEMONSTRAÇÃO</p><h1>Preparando seu painel de gestão.</h1><p>Você poderá explorar o CRM sem login.</p></main>;
+ const data=betaDemoData(state,query,new Date().toISOString());
+ if(query.personId&&!data.person)return <main className="beta-demo-loading"><h1>Cadastro de exemplo não encontrado.</h1><p>O exemplo pode ter sido restaurado nesta aba.</p><Link href="/gestao/beta/crm">Voltar ao CRM →</Link></main>;
+ return <><div className="beta-demo-banner"><div><strong>Demonstração do painel atualizado · sem login</strong><p>Mesmo painel da beta, com pessoas e contatos fictícios. Explore o CRM, abra fichas e salve próximos passos. Use apenas dados de exemplo.</p><small>O cenário representa 293 pessoas, 58 alunos e 74 oportunidades. Os contatos reais permanecem na gestão privada.</small></div><nav aria-label="Acesso à demonstração"><Link href="/gestao/beta">Visão geral</Link><Link href="/gestao/beta/crm">Abrir CRM</Link><Link href="/login">Gestão com login ↗</Link></nav></div>{feedback&&<p className="beta-demo-feedback" role="status">{feedback}</p>}<BetaWorkspace key={(query.section||'home')+(data.person?.id||'')+String(data.person?.revision||'')+String(data.person?.lead_revision||'')+reset} data={data} section={query.section||'home'} q={query.search||''} category={query.category||''} stage={query.stage||''} due={query.due} waiting={query.waiting} userName="Perfil Principal de demonstração" demo onDemoCommand={command} onDemoReset={restore}/></>;
+}

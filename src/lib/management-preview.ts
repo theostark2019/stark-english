@@ -10,7 +10,7 @@ export const DEMO_ROLES = ['Principal', 'Administrativo', 'Comercial', 'Professo
 export type DemoRole = typeof DEMO_ROLES[number];
 export type SalesStage = typeof SALES_STAGES[number];
 export type Visibility = typeof VISIBILITIES[number];
-export type Person = { id: string; name: string; email: string; phone: string; level: string; program: string; goal: string; isStudent: boolean };
+export type Person = { id: string; name: string; email: string; phone: string; level: string; program: string; goal: string; isStudent: boolean; notion?:{status:string;levels:string[];group:string;interests:string[];education:string[];occupation:string[];teacher:string;registryId:string|null;linkedId:string|null;revision:number} };
 export type CourseLesson = { id: string; title: string; minutes: number; kind: 'Texto' | 'Vídeo' | 'Atividade' | 'Encontro ao vivo'; content: string; videoUrl: string; source?: CatalogLessonSource };
 export type CourseModule = { id: string; title: string; lessons: CourseLesson[]; sourceKey?: string };
 export type ManagedCourse = { id: string; title: string; program: string; level: string; description: string; status: 'Rascunho' | 'Publicado'; modules: CourseModule[]; source?: CatalogCourseSource; locallyEdited?: boolean };
@@ -19,7 +19,7 @@ export type Lead = { id: string; personId: string; stage: SalesStage; offerId: s
 export type Enrollment = { id: string; personId: string; offerId: string; status: 'Pendente' | 'Ativa' | 'Em regularização' | 'Suspensa'; paymentStatus: 'Pendente' | 'Em análise' | 'Confirmado' | 'Rejeitado'; grantedBy: 'Pagamento' | 'Principal' | ''; receipt: boolean; createdAt: string };
 export type AuditEvent = { id: string; at: string; actor: DemoRole; text: string };
 export type WaitingGroup = { id: string; title: string; program: string; level: string; schedule: string; minimum: number; personIds: string[] };
-export type Workspace = { version: 1; people: Person[]; courses: ManagedCourse[]; offers: Offer[]; leads: Lead[]; enrollments: Enrollment[]; events: AuditEvent[]; waitingGroups: WaitingGroup[]; catalogRevision?: string };
+export type Workspace = { version: 1; people: Person[]; courses: ManagedCourse[]; offers: Offer[]; leads: Lead[]; enrollments: Enrollment[]; events: AuditEvent[]; waitingGroups: WaitingGroup[]; catalogRevision?: string;boardOrders?:Record<string,string[]> };
 
 export const canConfirmPayment = (role: DemoRole) => role === 'Principal' || role === 'Administrativo';
 export const canEditCourses = (role: DemoRole) => role === 'Principal' || role === 'Professor';

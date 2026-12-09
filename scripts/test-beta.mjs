@@ -39,6 +39,7 @@ try{
  await db.exec(fs.readFileSync('docs/student_registration_invites.sql','utf8'));
  await db.exec(fs.readFileSync('docs/course_choice_approval_fix.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/'+fs.readdirSync('supabase/migrations').find(f=>f.endsWith('_beta_private_crm.sql')),'utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/'+fs.readdirSync('supabase/migrations').find(f=>f.endsWith('_management_notion_kanban.sql')),'utf8'));
  async function as(user,sql,params=[]){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user||'']);await db.exec('set role '+(user?'authenticated':'anon'));return (await db.query(sql,params)).rows;}
  const value=async(u,s,p=[])=>Object.values((await as(u,s,p))[0])[0];
  const rpc=(u,a,d={})=>value(u,'select beta_workspace($1,$2::jsonb)',[a,JSON.stringify(d)]);
@@ -94,7 +95,7 @@ try{
  await denied(()=>rpc(principal,'save_lead',{...payload,expectedRevision:3,stage:'won',offerId:offer}),'22023');
  await rpc(principal,'save_lead',{id:existing.id,expectedRevision:0,stage:'won',offerId:offer,programId:program,nextAction:'Confirm payment'});
  eq((await root('select state from authoring_enrollments'))[0].state,'pending','Won creates an actual pending enrollment');eq((await root('select count(*)::int n from authoring_entitlements'))[0].n,0,'Won never grants lesson access');
- for(const [staff,target] of [[null,'/dashboard'],[{hierarchy:'Principal',active:true},'/beta'],[{hierarchy:'Teacher',active:true},'/teacher'],[{hierarchy:'Principal',active:false},'/dashboard']])eq(loginDestination(staff),target);
+ for(const [staff,target] of [[null,'/dashboard'],[{hierarchy:'Principal',active:true},'/gestao'],[{hierarchy:'Teacher',active:true},'/teacher'],[{hierarchy:'Principal',active:false},'/dashboard']])eq(loginDestination(staff),target);
  for(const target of ['https://evil.test','//evil.test','/\\evil.test','\n/dashboard','javascript:alert(1)'])eq(safeReturnPath(target),null);
  eq(loginDestination({hierarchy:'Principal',active:true},'/teacher/authoring'),'/teacher/authoring');eq(saoPauloTimestamp('2026-12-08T14:30'),'2026-12-08T17:30:00.000Z');eq(saoPauloInput('2026-12-08T17:30:00Z'),'2026-12-08T14:30');eq(betaError({message:'internal SQL secret'}).includes('secret'),false);
  const newPerson={id:uuid(900),expectedRevision:0,name:'New private contact',email:'new@example.test',phone:'',category:'review'};
@@ -107,5 +108,37 @@ try{
   eq((await root("select count(*)::int n from beta_people where source_status='Student'"))[0].n,59,'All 58 source students survive alongside the isolated test student');
   eq((await db.query(sql)).rows[0].result.alreadyImported,true,'Full private source rehearsal is idempotent');
  }
+
+ // The original Kanban operates on all existing identities and never grants paid access.
+ const kanban=(u,a,d={})=>value(u,'select management_workspace($1,$2::jsonb)',[a,JSON.stringify(d)]);
+ for(const u of [null,student,teacher,inactive,legacyAdmin,coordinator]){
+  await denied(()=>kanban(u,'read'),'42501');await denied(()=>kanban(u,'card_move',{id:existing.id,expectedRevision:1,view:'people',field:'status',from:'Student',to:'Lead'}),'42501');
+  if(u)eq((await as(u,'select * from management_board_orders')).length,0,'Private board ordering has no RLS leak');
+ }
+ const extra=Array.from({length:36},(_,i)=>({url:'https://app.notion.com/p/'+uuid(2000+i).replaceAll('-',''),name:'Kanban learner '+String(i).padStart(2,'0'),status:'Student',email:'',phone:'',fields:{CEFR:i<2?['A1','A2']:['B1'],Group:i%2?'Evening':'Morning',Education:['Test degree'],Occupation:['Test occupation']}}));
+ await root('select beta_private.import_people($1::jsonb,$2)',[JSON.stringify(extra),principal]);
+ let board=await kanban(principal,'read');eq(board.people.length,(await root('select count(*)::int n from beta_people'))[0].n,'Kanban snapshot is not truncated to the former 30-row page');
+ let a=board.people.find(p=>p.source_page_id===uuid(2000)),b=board.people.find(p=>p.source_page_id===uuid(2001));
+ const beforeCounts=(await root('select (select count(*) from enrollments)::int enrollments,(select count(*) from authoring_entitlements)::int entitlements,(select count(*) from episodes)::int episodes'))[0];
+ const move={id:a.id,expectedRevision:a.revision,view:'students',field:'cefr',from:'A1',to:'B1',beforeId:null};
+ board=await kanban(principal,'card_move',move);a=board.people.find(p=>p.id===a.id);eq(a.fields.CEFR,['A2','B1'],'CEFR drag preserves the other multi-select membership');eq(a.source_status,'Student','Source status is preserved');
+ await denied(()=>kanban(principal,'card_move',move),'40001');
+ board=await kanban(principal,'card_move',{...move,expectedRevision:a.revision,from:'B1',to:'A2',beforeId:b.id});a=board.people.find(p=>p.id===a.id);eq(board.orders['students:cefr:A2'].slice(0,2),[a.id,b.id],'Manual order persists at the requested position');
+ board=await kanban(principal,'card_move',{...move,expectedRevision:a.revision,from:'A2',to:'A2',beforeId:null});a=board.people.find(p=>p.id===a.id);eq(board.orders['students:cefr:A2'].at(-1),a.id,'Reorder to last position persists');
+ await denied(()=>kanban(principal,'card_move',{...move,expectedRevision:a.revision,from:'A2',to:'C2',beforeId:uuid(9999)}),'40001');eq((await kanban(principal,'read')).people.find(p=>p.id===a.id).fields.CEFR,['A2'],'Invalid drop rolls back both data and order');
+ board=await kanban(principal,'card_move',{id:a.id,expectedRevision:a.revision,view:'people',field:'status',from:'Student',to:'Guardian'});a=board.people.find(p=>p.id===a.id);eq(a.board_status,'Guardian');eq(a.source_status,'Student','Local status does not overwrite the imported source');eq(a.category,'guardian');
+ await denied(()=>kanban(principal,'card_move',{id:a.id,expectedRevision:a.revision,view:'students',field:'group',from:'Morning',to:'Other'}),'22023');
+ board=await kanban(principal,'card_move',{id:a.id,expectedRevision:a.revision,view:'people',field:'group',from:'Morning',to:'New group'});a=board.people.find(p=>p.id===a.id);eq(a.fields.Group,'New group');
+ await denied(()=>kanban(principal,'card_move',{id:a.id,expectedRevision:a.revision,view:'people',field:'status',from:'Guardian',to:'admin'}),'22023');
+ await denied(()=>kanban(principal,'read',{userId:student}),'22023');await denied(()=>as(principal,'delete from management_board_orders'),'42501');
+ board=await kanban(principal,'person_save',{id:a.id,expectedRevision:a.revision,name:a.full_name,email:'',phone:'',level:'B1, B2',program:'Stark English',goal:'Updated learning goal',group:'Edited group'});a=board.people.find(p=>p.id===a.id);eq(a.fields.CEFR,['B1','B2']);eq(a.fields.Education,['Test degree'],'Editing preserves imported properties outside the form');eq(a.board_status,'Guardian','Editing a contact never promotes it to student');
+ board=await kanban(principal,'person_save',{expectedRevision:0,name:'New Kanban student',email:'',phone:'',level:'A1',program:'Stark English',goal:'Learn',isStudent:true});eq(board.people.find(p=>p.full_name==='New Kanban student').board_status,'Student','New student appears in the default board');
+ board=await kanban(principal,'lead_create',{expectedRevision:0,name:'New Kanban prospect',email:'',phone:'',level:'A1',program:'Stark English',goal:'Trial',isStudent:false,nextAction:'Follow up',nextDate:'2026-12-11T12:00:00-03:00'});let prospect=board.people.find(p=>p.full_name==='New Kanban prospect');eq(prospect.stage,'new');
+ board=await kanban(principal,'card_move',{id:prospect.id,expectedRevision:prospect.revision,expectedLeadRevision:prospect.lead_revision,view:'sales',field:'stage',from:'Novo lead',to:'Qualificado'});prospect=board.people.find(p=>p.id===prospect.id);eq(prospect.stage,'qualified');
+ await denied(()=>kanban(principal,'card_move',{id:prospect.id,expectedRevision:prospect.revision,expectedLeadRevision:prospect.lead_revision,view:'sales',field:'stage',from:'Qualificado',to:'Ganho'}),'22023');
+ await denied(()=>kanban(principal,'lead_move',{id:prospect.opportunity_id,expectedLeadRevision:prospect.lead_revision,stage:'lost',reason:''}),'22023');
+ board=await kanban(principal,'lead_move',{id:prospect.opportunity_id,expectedLeadRevision:prospect.lead_revision,stage:'lost',reason:'No availability',nextDate:''});eq(board.people.find(p=>p.id===prospect.id).stage,'lost');eq(board.people.find(p=>p.id===prospect.id).next_action_at,null,'Clearing a due date is not silently ignored');
+ eq((await root('select (select count(*) from enrollments)::int enrollments,(select count(*) from authoring_entitlements)::int entitlements,(select count(*) from episodes)::int episodes'))[0],beforeCounts,'Kanban moves and edits never change lesson bodies, enrollment or entitlements');
+ eq((await root("select count(*)::int n from beta_events where action='board_move' and actor_id=$1",[principal]))[0].n,6,'Every completed move records the authenticated actor');
  console.log(`Beta: ${checks} import, deduplication, RLS, role, CRM, login, invitation and paid-access checks passed.`);
 }finally{await db.close();}

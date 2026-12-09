@@ -39,5 +39,5 @@ html=renderToStaticMarkup(React.createElement(BetaWorkspace,{data:betaDemoData(e
 eq(calls,0,'The public demo render never calls Supabase');
 const source=fs.readFileSync('src/app/gestao/beta/[[...path]]/page.tsx','utf8');absent(source,'requireAdmin');absent(source,'serverClient');absent(source,'.rpc(');
 const wrapper=fs.readFileSync('src/components/BetaDemo.tsx','utf8');has(wrapper,'sessionStorage');absent(wrapper,'browserClient');absent(wrapper,'localStorage');absent(wrapper,'fetch(');
-const auth=fs.readFileSync('src/app/beta/[[...path]]/page.tsx','utf8');has(auth,'requireAdmin()');has(auth,"sb.rpc('beta_workspace'");
+const auth=fs.readFileSync('src/app/beta/[[...path]]/page.tsx','utf8');has(auth,'requireAdmin()');has(auth,"redirect('/gestao'");absent(auth,"sb.rpc(");
 console.log(`Beta demo: ${checks} synthetic identities, CRM actions, filters, shared rendering, navigation and isolation checks passed.`);

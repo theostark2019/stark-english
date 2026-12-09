@@ -24,7 +24,8 @@
     "test:authoring:import": "node scripts/test-authoring-import.mjs",
     "test:authoring:publication": "node scripts/test-authoring-publication.mjs",
     "test:authoring:player": "node scripts/test-publication-player.mjs",
-    "test:management:kanban": "node scripts/test-management-kanban.mjs"
+    "test:management:kanban": "node scripts/test-management-kanban.mjs",
+    "test:crm:refresh": "node scripts/test-notion-refresh.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.6.1",
